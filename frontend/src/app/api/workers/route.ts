@@ -7,18 +7,15 @@ import ITimeTask from '@/models/ITimeTask';
 import User from '@/models/User';
 import { findUsersWithAvatar } from '@/lib/avatar';
 import { syncGithubForUserByEmail } from '@/lib/github-sync';
-import { autoCancelExpiredActiveTasks } from '@/lib/itime-runtime';
 
 export const dynamic = 'force-dynamic';
 
 const WORKERS_CACHE_TTL_MS = 3000;
-const AUTO_CANCEL_MIN_INTERVAL_MS = 15000;
 
 const anonymousPublicId = (email: string) =>
     `user-${createHash('sha256').update(email).digest('hex').slice(0, 12)}`;
 
 let cachedWorkersPayload: { workers: unknown[]; totalSignup: number; expiresAt: number } | null = null;
-let lastAutoCancelCheckAt = 0;
 
 export async function GET() {
     try {
@@ -43,11 +40,6 @@ export async function GET() {
         }
 
         await connectDB();
-
-        if (now - lastAutoCancelCheckAt >= AUTO_CANCEL_MIN_INTERVAL_MS) {
-            lastAutoCancelCheckAt = now;
-            await autoCancelExpiredActiveTasks();
-        }
 
         // The workers leaderboard is intentionally public. Only public tasks are
         // included so private task titles, descriptions, and timings never leak

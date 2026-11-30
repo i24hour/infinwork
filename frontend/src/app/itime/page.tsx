@@ -1478,12 +1478,12 @@ export default function ITimePage() {
                     )}
                 </div>
 
-                {/* Cancelled Tasks (100h runtime safety cap) */}
+                {/* Cancelled Tasks */}
                 {cancelledTasks.length > 0 && (
                     <div className="bg-black rounded-2xl border border-red-500/20 p-6 mb-8">
                         <h2 className="text-lg font-semibold text-white mb-4">Cancelled Tasks</h2>
                         <p className="mb-4 text-sm text-zinc-500">
-                            These tasks crossed the 100-hour runtime limit. They are excluded from your score; delete them when you no longer need the record.
+                            These tasks were previously cancelled. They are excluded from your score; delete them when you no longer need the record.
                         </p>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {cancelledTasks.map((task) => (
@@ -1491,7 +1491,7 @@ export default function ITimePage() {
                                     <div className="min-w-0">
                                         <div className="truncate text-sm font-semibold text-white">{task.title}</div>
                                         <div className="mt-1 text-xs text-red-400">
-                                            Auto-cancelled after 100h
+                                            Previously cancelled
                                         </div>
                                     </div>
                                     <LiquidButton
