@@ -80,7 +80,7 @@ export default function InfoPage() {
                                 </li>
                                 <li className="flex items-start gap-3">
                                     <span className="text-white mt-0.5">▪</span>
-                                    <span>Deleting all tasks removes the penalty timeline entirely. Tasks cancelled by the 100-hour safety cap are excluded from completion rate and speed.</span>
+                                    <span>Deleting all tasks removes the penalty timeline entirely.</span>
                                 </li>
                             </ul>
                         </div>

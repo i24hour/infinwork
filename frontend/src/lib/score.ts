@@ -10,7 +10,7 @@ export interface ScoreTask {
     enabled: boolean;
     completed: boolean;
     completedAt?: number;
-    /** Set when the 100-hour runtime guard cancels a task. */
+    /** Set on historical cancelled tasks. */
     cancelledAt?: number;
 }
 

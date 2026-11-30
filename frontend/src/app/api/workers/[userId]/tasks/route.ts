@@ -4,7 +4,6 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import connectDB from '@/lib/mongodb';
 import ITimeTask from '@/models/ITimeTask';
 import { findOneUserWithAvatar, toObjectId } from '@/lib/avatar';
-import { autoCancelExpiredActiveTasks } from '@/lib/itime-runtime';
 import { recomputeChainPointsForUsers } from '@/lib/chain-points';
 import { isValidObjectIdString } from '@/lib/validate';
 
@@ -47,9 +46,6 @@ export async function GET(
         const targetEmail = user.email;
 
         // Run background maintenance asynchronously so public worker profile loads in a single parallel DB round-trip
-        autoCancelExpiredActiveTasks({ userId: targetEmail }).catch((err) =>
-            console.error('autoCancelExpiredActiveTasks failed in worker tasks route:', err)
-        );
         recomputeChainPointsForUsers([targetEmail], { minIntervalMs: 2 * 60 * 1000 }).catch((err) =>
             console.error('recomputeChainPointsForUsers failed in worker tasks route:', err)
         );
