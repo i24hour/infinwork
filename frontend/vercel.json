@@ -3,6 +3,7 @@
     "outputDirectory": ".next",
     "framework": "nextjs",
     "installCommand": "npm install",
+    "regions": ["bom1"],
     "crons": [
         {
             "path": "/api/cron/rank-politician",
