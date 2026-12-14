@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
 import { LiquidButton } from '@/components/ui/liquid-glass-button';
@@ -11,7 +10,6 @@ import { ChainCard } from '@/components/ichain/ChainCard';
 import { fetchWithCache, getCachedData, setCachedData } from '@/lib/client-cache';
 
 export default function IChainPage() {
-    const { data: session } = useSession();
     const router = useRouter();
     const { toast } = useToast();
     const initialCached = getCachedData<{ chains?: any[] }>('/api/ichain');
@@ -138,7 +136,7 @@ export default function IChainPage() {
                             </div>
                         ) : (() => {
                             const myChains = chains
-                                .filter(chain => (chain.members || []).some((m: any) => m.userId === session?.user?.email))
+                                .filter(chain => (chain.members || []).some((m: any) => m.isMe))
                                 .sort((a, b) => (b.createdAt ? new Date(b.createdAt).getTime() : 0) - (a.createdAt ? new Date(a.createdAt).getTime() : 0));
                                 
                             const displayChains = activeTab === 'my' ? myChains : chains;

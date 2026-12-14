@@ -198,6 +198,8 @@ Cancelled tasks are excluded from completion rate / average speed in `score.ts`,
 
 Core logic: `frontend/src/lib/ichain.ts`, routes in `/api/ichain`.
 
+Chains store account emails, but responses never contain them: every route returns `toPublicChain(s)` from `frontend/src/lib/ichain-public.ts`. `userId`, `parentId` and `createdBy` are public ids (username, else Mongo id), clients use `isMe` / `isOwner`, and `whatsappLink` is only sent to members.
+
 ### States
 - `Active`: at least one member working
 - `Idle`: no active member (intermediate)

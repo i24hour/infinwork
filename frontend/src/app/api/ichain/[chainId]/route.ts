@@ -6,7 +6,7 @@ import Chain from '@/models/IChain';
 import User from '@/models/User';
 import { enforceChainVisitWindow } from '@/lib/ichain';
 import { recomputeChainPointsForUsers } from '@/lib/chain-points';
-import { findUsersWithAvatar, isDataImage } from '@/lib/avatar';
+import { isChainOwner, resolveMemberEmail, toPublicChain } from '@/lib/ichain-public';
 import {
     isPlainObject,
     isValidObjectIdString,
@@ -95,26 +95,14 @@ export async function GET(
             chain.members = refreshed.members;
         }
 
-        // Fetch latest user info (username, image) for all members
-        const memberEmails = chain.members.map((m: any) => m.userId);
-        const users = await findUsersWithAvatar({ email: { $in: memberEmails } }, ['email', 'username']);
-        const emailToUserMap = new Map();
-        users.forEach(u => emailToUserMap.set(u.email, u));
-
         // Calculate live totalTime for Active status
         if (chain.status === 'Active' && chain.lastStartedAt) {
             chain.totalTime += Math.floor((now - chain.lastStartedAt) / 1000);
             chain.lastStartedAt = now;
         }
 
-        // Calculate live contributionTime and update user info for each member
+        // Calculate live contributionTime for each member
         chain.members = chain.members.map((member: any) => {
-            const user = emailToUserMap.get(member.userId);
-            if (user) {
-                member.name = user.username || member.name;
-                member.image = user.image || (isDataImage(member.image) ? null : member.image);
-            }
-
             if (member.isWorking && member.lastStartedAt) {
                 member.contributionTime += Math.floor((now - member.lastStartedAt) / 1000);
                 member.lastStartedAt = now;
@@ -123,7 +111,7 @@ export async function GET(
         });
 
         // We don't save back during GET to avoid unnecessary writes, but we return calculated values
-        return NextResponse.json({ chain });
+        return NextResponse.json({ chain: await toPublicChain(chain, session?.user?.email) });
     } catch (error) {
         console.error('Error fetching chain detail:', error);
         return NextResponse.json({ error: 'Failed to fetch chain detail' }, { status: 500 });
@@ -217,9 +205,9 @@ export async function PUT(
             }
 
             const resolvedParentId = typeof parentId === 'string' && parentId.trim()
-                ? parentId.trim()
+                ? await resolveMemberEmail(chain, parentId.trim(), session.user.email)
                 : session.user.email;
-            if (!chain.members.some((m: any) => m.userId === resolvedParentId)) {
+            if (!resolvedParentId) {
                 return NextResponse.json({ error: 'Parent member not found in this chain' }, { status: 400 });
             }
 
@@ -236,20 +224,20 @@ export async function PUT(
             });
 
             await chain.save();
-            return NextResponse.json({ chain });
+            return NextResponse.json({ chain: await toPublicChain(chain.toObject(), session.user.email) });
         }
 
         if (chain.status === 'Burst') {
             await chain.save();
             if (isWorking === false) {
-                return NextResponse.json({ chain });
+                return NextResponse.json({ chain: await toPublicChain(chain.toObject(), session.user.email) });
             }
             return NextResponse.json({ error: 'Chain has already burst' }, { status: 409 });
         }
 
         if (isWorking === undefined) {
             await chain.save();
-            return NextResponse.json({ chain });
+            return NextResponse.json({ chain: await toPublicChain(chain.toObject(), session.user.email) });
         }
 
         const member = chain.members[memberIndex];
@@ -322,7 +310,7 @@ export async function PUT(
 
         await chain.save();
         await recomputeChainPointsForUsers((chain.members || []).map((member: any) => member.userId));
-        return NextResponse.json({ chain });
+        return NextResponse.json({ chain: await toPublicChain(chain.toObject(), session.user.email) });
     } catch (error) {
         console.error('Error updating chain/work status:', error);
         return NextResponse.json({ error: 'Failed to update status' }, { status: 500 });
@@ -352,10 +340,7 @@ export async function DELETE(
 
         // Only creator can delete. Legacy chains without createdBy are only
         // deletable by a listed member (previously any signed-in user could).
-        const isCreator = Boolean(chain.createdBy) && chain.createdBy === session.user.email;
-        const isMember = chain.members.some((member: any) => member.userId === session.user.email);
-        const isLegacyMemberOwner = !chain.createdBy && isMember;
-        if (!isCreator && !isLegacyMemberOwner) {
+        if (!isChainOwner(chain, session.user.email)) {
             return NextResponse.json({ error: 'Only the creator can delete this chain' }, { status: 403 });
         }
 

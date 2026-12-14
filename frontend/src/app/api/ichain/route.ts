@@ -4,8 +4,8 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import connectDB from '@/lib/mongodb';
 import Chain from '@/models/IChain';
 import User from '@/models/User';
-import { findUsersWithAvatar, isDataImage } from '@/lib/avatar';
 import { enforceChainVisitWindow } from '@/lib/ichain';
+import { toPublicChain, toPublicChains } from '@/lib/ichain-public';
 import { recomputeChainPointsForUsers } from '@/lib/chain-points';
 import { isAllowedExternalLink, isPlainObject, readJsonBody } from '@/lib/validate';
 
@@ -20,6 +20,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
     try {
+        const session = await getServerSession(authOptions);
         await connectDB();
         const now = Date.now();
         const chainDocs = await Chain.find().sort({ maxTime: -1, createdAt: -1 });
@@ -64,23 +65,9 @@ export async function GET(request: NextRequest) {
         // Re-sort in memory because live updates might change the order
         chains.sort((a: any, b: any) => (b.maxTime || 0) - (a.maxTime || 0));
 
-        // Member avatars are stored as base64 inside every chain (megabytes in
-        // total). Send small cacheable URLs instead of the image bytes.
-        const memberEmails = [...new Set(
-            chains.flatMap((chain: any) => (chain.members || []).map((member: any) => member.userId))
-        )].filter(Boolean);
-        const avatarUsers = memberEmails.length
-            ? await findUsersWithAvatar({ email: { $in: memberEmails } }, ['email'])
-            : [];
-        const avatarByEmail = new Map<string, string | null>(avatarUsers.map((u) => [u.email, u.image]));
-        for (const chain of chains) {
-            chain.members = (chain.members || []).map((member: any) => ({
-                ...member,
-                image: avatarByEmail.get(member.userId) ?? (isDataImage(member.image) ? null : member.image),
-            }));
-        }
-
-        return NextResponse.json({ chains });
+        // This list is public: swap account emails for public ids, and base64
+        // avatars (megabytes in total) for small cacheable URLs.
+        return NextResponse.json({ chains: await toPublicChains(chains, session?.user?.email) });
     } catch (error) {
         console.error('Error fetching chains:', error);
         return NextResponse.json({ error: 'Failed to fetch chains' }, { status: 500 });
@@ -204,7 +191,10 @@ export async function POST(request: NextRequest) {
             createdBy: session.user.email, // Optional: tracking who created it
         });
 
-        return NextResponse.json({ chain }, { status: 201 });
+        return NextResponse.json(
+            { chain: await toPublicChain(chain.toObject(), session.user.email) },
+            { status: 201 }
+        );
     } catch (error) {
         console.error('Error creating chain:', error);
         return NextResponse.json({ error: 'Failed to create chain' }, { status: 500 });

@@ -2,7 +2,6 @@
 
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { useSession } from 'next-auth/react';
 import { useState } from 'react';
 import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -16,7 +15,7 @@ interface ChainCardProps {
         maxTime?: number;
         members: any[];
         burstAt?: number;
-        createdBy?: string;
+        isOwner?: boolean;
         createdAt?: string | Date;
     };
     rank?: number;
@@ -24,14 +23,13 @@ interface ChainCardProps {
 }
 
 export function ChainCard({ chain, rank, onDelete }: ChainCardProps) {
-    const { data: session } = useSession();
     const { toast } = useToast();
     const { confirm: confirmAction } = useConfirm();
     const [isDeleting, setIsDeleting] = useState(false);
     const [isCopied, setIsCopied] = useState(false);
     const activeMembers = (chain.members || []).filter(m => m.isWorking).length;
     
-    const canDelete = !chain.createdBy || chain.createdBy === session?.user?.email;
+    const canDelete = Boolean(chain.isOwner);
 
     const handleDelete = async (e: React.MouseEvent) => {
         e.preventDefault();
