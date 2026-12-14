@@ -13,7 +13,8 @@ export async function shrinkAvatarDataUrl(dataUrl: string): Promise<string> {
     const input = Buffer.from(base64, 'base64');
     const output = await sharp(input, { limitInputPixels: 50_000_000 })
         .rotate() // respect EXIF orientation before the metadata is dropped
-        .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'cover', position: 'attention' })
+        // Centre crop, to match the `object-cover` avatars already on screen.
+        .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'cover', position: 'centre' })
         .webp({ quality: AVATAR_QUALITY })
         .toBuffer();
     return `data:image/webp;base64,${output.toString('base64')}`;
