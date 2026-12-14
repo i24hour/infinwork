@@ -98,7 +98,7 @@ export default function ChainDetailPage({ params }: { params: Promise<{ chainId:
                     setChain((prevChain: any) => {
                         if (!prevChain) return prevChain;
                         const newMembers = prevChain.members.map((m: any) => {
-                            if (m.userId === session?.user?.email) {
+                            if (m.isMe) {
                                 return { ...m, image: base64String };
                             }
                             return m;
@@ -238,7 +238,7 @@ export default function ChainDetailPage({ params }: { params: Promise<{ chainId:
         );
     }
 
-    const myMemberInfo = chain.members.find((m: any) => m.userId === session?.user?.email);
+    const myMemberInfo = chain.members.find((m: any) => m.isMe);
     const formatTime = (seconds: number) => {
         const h = Math.floor(seconds / 3600);
         const m = Math.floor((seconds % 3600) / 60);
@@ -301,10 +301,10 @@ export default function ChainDetailPage({ params }: { params: Promise<{ chainId:
             <ChainNode
                 key={node.userId}
                 member={node}
-                isCurrentUser={node.userId === session?.user?.email}
+                isCurrentUser={node.isMe}
                 onImageClick={() => fileInputRef.current?.click()}
                 onNodeClick={() => {
-                    if (node.userId !== session?.user?.email) {
+                    if (!node.isMe) {
                         router.push(`/workers/${encodeURIComponent(node.userId)}`);
                     }
                 }}
@@ -381,10 +381,10 @@ export default function ChainDetailPage({ params }: { params: Promise<{ chainId:
                             
                             <ChainNode
                                 member={member}
-                                isCurrentUser={member.userId === session?.user?.email}
+                                isCurrentUser={member.isMe}
                                 onImageClick={() => fileInputRef.current?.click()}
                                 onNodeClick={() => {
-                                    if (member.userId !== session?.user?.email) {
+                                    if (!member.isMe) {
                                         router.push(`/workers/${encodeURIComponent(member.userId)}`);
                                     }
                                 }}
@@ -548,7 +548,7 @@ export default function ChainDetailPage({ params }: { params: Promise<{ chainId:
                                 .slice()
                                 .sort((a: any, b: any) => Number(b.contributionTime || 0) - Number(a.contributionTime || 0))
                                 .map((member: any) => {
-                                    const isMe = member.userId === session?.user?.email;
+                                    const isMe = member.isMe;
                                     const parent = chain.members.find((entry: any) => entry.userId === member.parentId);
                                     const checkIn = getCheckInLabel(member);
                                     const lastSeen = member.lastVisitAt || member.lastStartedAt;
@@ -620,7 +620,7 @@ export default function ChainDetailPage({ params }: { params: Promise<{ chainId:
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        setSelectedParentId(session?.user?.email || null);
+                                        setSelectedParentId(myMemberInfo.userId);
                                         setIsAddMemberModalOpen(true);
                                     }}
                                     className="flex min-h-[96px] items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 text-sm font-semibold text-zinc-500 transition-colors hover:border-white/30 hover:text-white"
