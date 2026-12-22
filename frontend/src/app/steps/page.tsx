@@ -130,25 +130,28 @@ export default function StepsPage() {
     };
 
     return (
-        <div className="flex min-h-screen flex-col bg-black md:flex-row">
+        <div className="app-page">
             <Sidebar />
-            <main className="w-full flex-1 px-4 pb-28 pt-20 md:px-8 md:pb-8 md:pt-8">
+            <main className="w-full flex-1 px-4 pb-24 pt-20 md:px-8 md:pb-12 md:pt-8">
                 <div className="mx-auto max-w-3xl space-y-6">
                     <div>
-                        <h1 className="mb-2 text-3xl font-bold tracking-tight text-white">Step-by-step</h1>
-                        <p className="text-zinc-400">
-                            Tell the whole procedure, or the work you are going to do. The steps stay here until the target is complete.
+                        <p className="app-kicker mb-1.5">Execution</p>
+                        <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)] md:text-3xl">
+                            Step-by-step
+                        </h1>
+                        <p className="mt-1 text-sm text-[var(--secondary)]">
+                            Describe the procedure or the work you are going to do. Steps stay here until the target is complete.
                         </p>
                     </div>
 
                     <form
-                        className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5"
+                        className="app-card space-y-3 p-5"
                         onSubmit={(event) => {
                             event.preventDefault();
                             makeSteps();
                         }}
                     >
-                        <label className="block text-sm font-medium text-white" htmlFor="step-source">
+                        <label className="block text-xs font-medium text-[var(--secondary)]" htmlFor="step-source">
                             The work
                         </label>
                         <textarea
@@ -156,69 +159,77 @@ export default function StepsPage() {
                             ref={inputRef}
                             value={source}
                             onChange={(event) => setSource(event.target.value)}
-                            rows={6}
+                            rows={5}
                             placeholder="Example: First write the brief. Then design the screen. Finally ship it on the phone."
-                            className="w-full resize-y rounded-xl border border-white/10 bg-black px-3 py-3 text-sm leading-6 text-white outline-none placeholder:text-zinc-600 focus:border-white/30"
+                            className="app-input resize-y leading-relaxed"
                         />
-                        {error ? <p className="text-sm text-red-400">{error}</p> : null}
-                        <button
-                            type="submit"
-                            className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black hover:opacity-90"
-                        >
-                            Make the steps
-                        </button>
+                        {error ? <p className="text-xs text-[var(--danger)]">{error}</p> : null}
+                        <div className="pt-1">
+                            <button type="submit" className="app-btn-primary">
+                                Make steps
+                            </button>
+                        </div>
                     </form>
 
                     {active ? (
-                        <section className="space-y-4 rounded-2xl border border-white/10 bg-black p-5">
+                        <section className="app-card space-y-4 p-5">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                    <p className="text-xs uppercase tracking-[0.18em] text-zinc-500">
+                                    <p className="app-kicker">
                                         {active.kind === 'procedure' ? 'From your procedure' : 'From the work'}
                                     </p>
-                                    <h2 className="mt-1 text-xl font-semibold text-white">{active.target}</h2>
+                                    <h2 className="mt-1 text-lg font-semibold tracking-tight text-[var(--foreground)]">
+                                        {active.target}
+                                    </h2>
                                 </div>
-                                <p className="text-sm text-zinc-400">
-                                    {doneCount} of {total}
-                                </p>
+                                <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-[var(--secondary)]">
+                                    {doneCount} / {total}
+                                </span>
                             </div>
-                            <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-                                <div className="h-full bg-[#4CAF50]" style={{ width: `${progress}%` }} />
+
+                            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
+                                <div
+                                    className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
+                                    style={{ width: `${progress}%` }}
+                                />
                             </div>
 
                             {complete ? (
-                                <div className="rounded-xl border border-[#4CAF50]/30 bg-[#4CAF50]/10 px-4 py-4">
-                                    <p className="text-lg font-semibold text-[#4CAF50]">Target complete</p>
-                                    <p className="mt-1 text-sm text-zinc-300">Every step for this work is done.</p>
+                                <div className="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3.5">
+                                    <p className="text-sm font-semibold text-[var(--accent-strong)]">Target complete</p>
+                                    <p className="mt-0.5 text-xs text-[var(--secondary)]">Every step for this work is done.</p>
                                 </div>
                             ) : current ? (
-                                <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-4">
-                                    <p className="text-xs uppercase tracking-[0.18em] text-zinc-500">
+                                <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)]/70 px-4 py-4">
+                                    <p className="app-kicker">
                                         Current step {active.steps.findIndex((step) => step.id === current.id) + 1}
                                     </p>
-                                    <p className="mt-2 text-lg text-white">{current.text}</p>
+                                    <p className="mt-1.5 text-base font-medium text-[var(--foreground)]">{current.text}</p>
                                     <button
                                         type="button"
                                         onClick={() => toggleStep(current.id)}
-                                        className="mt-4 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:opacity-90"
+                                        className="app-btn-primary mt-3.5"
                                     >
-                                        Mark this step done
+                                        Mark step done
                                     </button>
                                 </div>
                             ) : null}
 
                             <ol className="space-y-2">
                                 {active.steps.map((step, index) => (
-                                    <li key={step.id} className="flex items-start gap-3 rounded-xl border border-white/10 px-3 py-3">
+                                    <li
+                                        key={step.id}
+                                        className="flex items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--background)]/40 px-3 py-2.5 transition-colors hover:border-[var(--border-strong)]"
+                                    >
                                         <button
                                             type="button"
                                             aria-pressed={step.done}
                                             aria-label={step.done ? `Reopen step ${index + 1}` : `Mark step ${index + 1} done`}
                                             onClick={() => toggleStep(step.id)}
-                                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs ${
+                                            className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border text-[11px] font-semibold transition-colors ${
                                                 step.done
-                                                    ? 'border-[#4CAF50] bg-[#4CAF50] text-black'
-                                                    : 'border-white/20 text-zinc-500'
+                                                    ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                                                    : 'border-[var(--border-strong)] text-[var(--muted)] hover:border-[var(--accent-border)]'
                                             }`}
                                         >
                                             {step.done ? '✓' : index + 1}
@@ -228,7 +239,7 @@ export default function StepsPage() {
                                             aria-label={`Step ${index + 1}`}
                                             onChange={(event) => editStep(step.id, event.target.value)}
                                             className={`w-full bg-transparent text-sm outline-none ${
-                                                step.done ? 'text-zinc-500 line-through' : 'text-white'
+                                                step.done ? 'text-[var(--muted)] line-through' : 'text-[var(--foreground)]'
                                             }`}
                                         />
                                     </li>
@@ -237,32 +248,40 @@ export default function StepsPage() {
                             <button
                                 type="button"
                                 onClick={addStep}
-                                className="text-sm text-zinc-400 hover:text-white"
+                                className="app-btn-secondary text-xs"
                             >
-                                Add a step
+                                + Add step
                             </button>
                         </section>
                     ) : (
-                        <p className="text-sm text-zinc-500">No steps yet. Describe the work above.</p>
+                        <div className="app-card px-6 py-10 text-center text-xs text-[var(--muted)]">
+                            No steps yet. Describe the work above to generate a checklist.
+                        </div>
                     )}
 
                     {otherPlans.length > 0 ? (
                         <section className="space-y-2">
-                            <h2 className="text-sm font-medium text-zinc-400">Earlier work</h2>
-                            {otherPlans.map((plan) => {
-                                const finished = plan.steps.every((step) => step.done);
-                                return (
-                                    <button
-                                        key={plan.id}
-                                        type="button"
-                                        onClick={() => setActiveId(plan.id)}
-                                        className="flex w-full items-center justify-between rounded-xl border border-white/10 px-4 py-3 text-left hover:bg-white/5"
-                                    >
-                                        <span className="text-sm text-white">{plan.target}</span>
-                                        <span className="text-xs text-zinc-500">{finished ? 'Complete' : 'In progress'}</span>
-                                    </button>
-                                );
-                            })}
+                            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
+                                Earlier work
+                            </h2>
+                            <div className="app-card overflow-hidden">
+                                {otherPlans.map((plan) => {
+                                    const finished = plan.steps.every((step) => step.done);
+                                    return (
+                                        <button
+                                            key={plan.id}
+                                            type="button"
+                                            onClick={() => setActiveId(plan.id)}
+                                            className="flex w-full cursor-pointer items-center justify-between border-b border-[var(--border)] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[var(--surface-2)]/60"
+                                        >
+                                            <span className="text-sm font-medium text-[var(--foreground)]">{plan.target}</span>
+                                            <span className={`text-xs font-medium ${finished ? 'text-[var(--accent-strong)]' : 'text-[var(--muted)]'}`}>
+                                                {finished ? 'Complete' : 'In progress'}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </section>
                     ) : null}
                 </div>

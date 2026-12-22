@@ -3,17 +3,27 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
-import { LiquidButton } from '@/components/ui/liquid-glass-button';
 import { useToast } from '@/components/ui/toast';
 import { CreateChainModal } from '@/components/ichain/CreateChainModal';
 import { ChainCard } from '@/components/ichain/ChainCard';
 import { fetchWithCache, getCachedData, setCachedData } from '@/lib/client-cache';
 
+interface ChainItem {
+    _id: string;
+    name: string;
+    status: 'Active' | 'Idle' | 'Burst';
+    totalTime: number;
+    maxTime?: number;
+    members: Array<{ name?: string; image?: string | null; isWorking?: boolean; isMe?: boolean }>;
+    isOwner?: boolean;
+    createdAt?: string | Date;
+}
+
 export default function IChainPage() {
     const router = useRouter();
     const { toast } = useToast();
-    const initialCached = getCachedData<{ chains?: any[] }>('/api/ichain');
-    const [chains, setChains] = useState<any[]>(() => initialCached?.chains || []);
+    const initialCached = getCachedData<{ chains?: ChainItem[] }>('/api/ichain');
+    const [chains, setChains] = useState<ChainItem[]>(() => initialCached?.chains || []);
     const [isLoading, setIsLoading] = useState<boolean>(() => !initialCached);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<'my' | 'all'>('my');
@@ -43,7 +53,7 @@ export default function IChainPage() {
 
     const fetchChains = async () => {
         try {
-            const data = await fetchWithCache<{ chains?: any[] }>('/api/ichain', {
+            const data = await fetchWithCache<{ chains?: ChainItem[] }>('/api/ichain', {
                 dedupingIntervalMs: 2000,
             });
             if (data.chains) {
@@ -65,10 +75,9 @@ export default function IChainPage() {
         return () => clearInterval(interval);
     }, []);
 
-    const handleChainCreated = (newChain: any) => {
+    const handleChainCreated = (newChain: ChainItem) => {
         setChains(prev => {
             const updatedChains = [newChain, ...prev];
-            // Sort by maxTime (or totalTime for new chain)
             updatedChains.sort((a, b) => (b.maxTime || b.totalTime || 0) - (a.maxTime || a.totalTime || 0));
             setCachedData('/api/ichain', { chains: updatedChains });
             return updatedChains;
@@ -83,142 +92,176 @@ export default function IChainPage() {
         });
     };
 
+    const myChains = chains
+        .filter(chain => (chain.members || []).some((m) => m.isMe))
+        .sort((a, b) => (b.createdAt ? new Date(b.createdAt).getTime() : 0) - (a.createdAt ? new Date(a.createdAt).getTime() : 0));
+
+    const displayChains = activeTab === 'my' ? myChains : chains;
+
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-black">
+        <div className="app-page">
             <Sidebar />
-            <main className="flex-1 p-4 md:p-8 pt-20 md:pt-8 w-full max-w-7xl mx-auto">
-                <div className="space-y-12">
-                    {/* Header Section */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                        <div className="space-y-2">
-                            <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-white">Chain</h1>
-                            <p className="text-zinc-400 text-lg">Collaborative productivity chains where progress continues as long as someone is working.</p>
+            <main className="w-full flex-1 px-4 pb-16 pt-20 md:px-8 md:pt-8">
+                <div className="mx-auto max-w-6xl space-y-6">
+                    {/* Header */}
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <p className="app-kicker mb-1.5">Accountability</p>
+                            <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)] md:text-3xl">
+                                Chain
+                            </h1>
+                            <p className="mt-1 text-sm text-[var(--secondary)]">
+                                Collaborative streaks that keep running as long as someone is working.
+                            </p>
                         </div>
-                        <LiquidButton 
+                        <button
+                            type="button"
                             onClick={() => setIsModalOpen(true)}
-                            className="text-white font-bold h-12 px-8"
+                            className="app-btn-primary self-start sm:self-auto"
                         >
-                            + Create Chain
-                        </LiquidButton>
+                            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 5v14m-7-7h14" />
+                            </svg>
+                            Create chain
+                        </button>
                     </div>
 
-                    {/* Active Chains List */}
-                    <div className="space-y-6">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div className="flex items-center gap-3">
-                                <h2 className="text-xl font-semibold text-white">Active Chains</h2>
-                            </div>
-                            
-                            {/* Tab Toggle */}
-                            <div className="flex bg-white/5 border border-white/10 rounded-full p-1 w-fit mt-2 sm:mt-0">
-                                <button
-                                    onClick={() => setActiveTab('my')}
-                                    className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${activeTab === 'my' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'}`}
-                                >
-                                    My Chains
-                                </button>
-                                <button
-                                    onClick={() => setActiveTab('all')}
-                                    className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${activeTab === 'all' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'}`}
-                                >
-                                    All Chains
-                                </button>
-                            </div>
+                    {/* Controls */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="app-tab-group w-fit">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('my')}
+                                className={`app-tab ${activeTab === 'my' ? 'app-tab-active' : ''}`}
+                            >
+                                My chains ({myChains.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('all')}
+                                className={`app-tab ${activeTab === 'all' ? 'app-tab-active' : ''}`}
+                            >
+                                All chains ({chains.length})
+                            </button>
                         </div>
-                        
-                        <div className="h-px w-full bg-white/10 hidden sm:block"></div>
+                    </div>
 
-                        {isLoading ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {[1, 2, 3].map(i => (
-                                    <div key={i} className="bg-white/5 border border-white/10 rounded-2xl h-48 animate-pulse"></div>
-                                ))}
+                    {/* List */}
+                    {isLoading ? (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {[1, 2, 3].map(i => (
+                                <div key={i} className="app-card h-44 animate-pulse" />
+                            ))}
+                        </div>
+                    ) : displayChains.length === 0 ? (
+                        <div className="app-card px-6 py-16 text-center">
+                            <p className="text-sm font-medium text-[var(--foreground)]">
+                                {activeTab === 'my' ? "You aren't in any chains yet" : 'No chains found'}
+                            </p>
+                            <p className="mt-1 text-xs text-[var(--muted)]">
+                                {activeTab === 'my'
+                                    ? 'Join an existing chain or start your own squad.'
+                                    : 'Start a productivity chain with your team.'}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => setIsModalOpen(true)}
+                                className="app-btn-secondary mt-5"
+                            >
+                                Create your first chain
+                            </button>
+                        </div>
+                    ) : activeTab === 'my' ? (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {displayChains.map((chain) => (
+                                <ChainCard
+                                    key={chain._id}
+                                    chain={chain}
+                                    onDelete={handleChainDeleted}
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="app-card overflow-hidden">
+                            <div className="hidden items-center justify-between border-b border-[var(--border)] bg-[var(--background)]/40 px-4 py-2.5 text-[11px] font-medium text-[var(--muted)] sm:flex">
+                                <span>Chain</span>
+                                <span>Max streak</span>
                             </div>
-                        ) : (() => {
-                            const myChains = chains
-                                .filter(chain => (chain.members || []).some((m: any) => m.isMe))
-                                .sort((a, b) => (b.createdAt ? new Date(b.createdAt).getTime() : 0) - (a.createdAt ? new Date(a.createdAt).getTime() : 0));
-                                
-                            const displayChains = activeTab === 'my' ? myChains : chains;
-
-                            if (displayChains.length === 0) {
-                                return (
-                                    <div className="bg-white/5 border border-white/10 rounded-3xl p-12 text-center space-y-4">
-                                        <p className="text-zinc-500 text-lg">
-                                            {activeTab === 'my' ? "You aren't in any chains. Join one or start your own!" : "No chains found. Start a productivity chain with your team!"}
-                                        </p>
-                                        <LiquidButton onClick={() => setIsModalOpen(true)} variant="ghost" className="text-white border border-white/20">
-                                            Create Your First Chain
-                                        </LiquidButton>
-                                    </div>
-                                );
-                            }
-
-                            return activeTab === 'my' ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {displayChains.map((chain) => (
-                                        <ChainCard 
-                                            key={chain._id} 
-                                            chain={chain} 
-                                            onDelete={handleChainDeleted}
-                                        />
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="space-y-4">
-                                    {displayChains.map((chain, index) => (
-                                        <div 
-                                            key={chain._id} 
-                                            className="flex flex-col sm:flex-row sm:items-center justify-between bg-black border border-white/10 rounded-2xl p-5 hover:bg-white/5 transition-colors cursor-pointer gap-4" 
-                                            onClick={() => router.push(`/ichain/${chain._id}`)}
-                                        >
-                                            <div className="flex items-center gap-4">
-                                                <span className="text-2xl font-bold text-zinc-500 w-8">#{index + 1}</span>
-                                                <div>
-                                                    <div className="flex items-center gap-2">
-                                                        <h3 className="text-xl font-bold text-white">{chain.name}</h3>
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.preventDefault();
-                                                                e.stopPropagation();
-                                                                navigator.clipboard.writeText(`${window.location.origin}/ichain/${chain._id}`);
-                                                                toast({ variant: 'success', title: 'Invite link copied' });
-                                                            }}
-                                                            className="p-1 text-zinc-500 hover:text-white transition-colors"
-                                                            title="Copy Invite Link"
-                                                        >
-                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                                                            </svg>
-                                                        </button>
-                                                    </div>
-                                                    <p className="text-sm text-zinc-400">
-                                                        {(chain.members || []).length} Members • Status: {chain.status === 'Burst' ? <span className="text-red-500 font-medium tracking-wide">Burst</span> : chain.status === 'Active' ? <span className="text-emerald-500 font-medium tracking-wide">Active</span> : <span className="text-amber-500 font-medium tracking-wide">Idle</span>}
-                                                    </p>
-                                                </div>
+                            {displayChains.map((chain, index) => (
+                                <div
+                                    key={chain._id}
+                                    onClick={() => router.push(`/ichain/${chain._id}`)}
+                                    className="group flex cursor-pointer flex-col gap-3 border-b border-[var(--border)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--surface-2)]/50 sm:flex-row sm:items-center sm:justify-between"
+                                >
+                                    <div className="flex min-w-0 items-center gap-3.5">
+                                        <span className="w-7 shrink-0 font-mono text-xs font-medium text-[var(--muted)] tabular-nums">
+                                            #{index + 1}
+                                        </span>
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <h3 className="truncate text-sm font-semibold text-[var(--foreground)] group-hover:text-[var(--accent-strong)] transition-colors">
+                                                    {chain.name}
+                                                </h3>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        navigator.clipboard.writeText(`${window.location.origin}/ichain/${chain._id}`);
+                                                        toast({ variant: 'success', title: 'Invite link copied' });
+                                                    }}
+                                                    className="rounded p-1 text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--foreground)]"
+                                                    title="Copy invite link"
+                                                    aria-label="Copy invite link"
+                                                >
+                                                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                                                    </svg>
+                                                </button>
                                             </div>
-                                            <div className="text-left sm:text-right">
-                                                <p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Max Time</p>
-                                                <p className="text-2xl font-mono text-white tracking-widest bg-white/5 px-4 py-2 rounded-lg border border-white/10 inline-block">
-                                                    {formatTime(chain.maxTime || chain.totalTime || 0)}
-                                                </p>
+                                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+                                                <span>{(chain.members || []).length} members</span>
+                                                <span className="text-[var(--border-strong)]">·</span>
+                                                <span className={`inline-flex items-center gap-1 font-medium ${
+                                                    chain.status === 'Burst'
+                                                        ? 'text-[var(--danger)]'
+                                                        : chain.status === 'Active'
+                                                            ? 'text-[var(--accent-strong)]'
+                                                            : 'text-[var(--warning)]'
+                                                }`}>
+                                                    <span className={`h-1.5 w-1.5 rounded-full ${
+                                                        chain.status === 'Burst'
+                                                            ? 'bg-[var(--danger)]'
+                                                            : chain.status === 'Active'
+                                                                ? 'bg-[var(--accent)]'
+                                                                : 'bg-[var(--warning)]'
+                                                    }`} />
+                                                    {chain.status}
+                                                </span>
                                                 {formatCreatedAt(chain.createdAt) && (
-                                                    <p className="text-xs text-zinc-500 mt-2">
-                                                        Created {formatCreatedAt(chain.createdAt)}
-                                                    </p>
+                                                    <>
+                                                        <span className="hidden text-[var(--border-strong)] sm:inline">·</span>
+                                                        <span className="hidden sm:inline">{formatCreatedAt(chain.createdAt)}</span>
+                                                    </>
                                                 )}
                                             </div>
                                         </div>
-                                    ))}
+                                    </div>
+
+                                    <div className="pl-10 sm:pl-0 sm:text-right">
+                                        <span className="inline-block rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1 font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">
+                                            {formatTime(chain.maxTime || chain.totalTime || 0)}
+                                        </span>
+                                    </div>
                                 </div>
-                            );
-                        })()}
-                    </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
-                <CreateChainModal 
-                    isOpen={isModalOpen} 
-                    onClose={() => setIsModalOpen(false)} 
+                <CreateChainModal
+                    isOpen={isModalOpen}
+                    onClose={() => setIsModalOpen(false)}
                     onChainCreated={handleChainCreated}
                 />
             </main>

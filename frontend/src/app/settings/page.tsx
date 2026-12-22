@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Sidebar } from '@/components/Sidebar';
-import { LiquidButton } from '@/components/ui/liquid-glass-button';
 import { useSession, signIn } from 'next-auth/react';
 import { motion } from 'framer-motion';
 import { fetchWithCache, getCachedData, invalidateCache, setCachedData } from '@/lib/client-cache';
@@ -366,314 +365,272 @@ export default function SettingsPage() {
         }
     };
 
-    const totalScoreAccentClass = totalScore < 0
-        ? 'from-red-400 to-orange-400'
-        : 'from-blue-400 to-emerald-400';
-
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-black">
+        <div className="app-page">
             <Sidebar />
-            <main className="flex-1 p-4 md:p-8 pt-20 md:pt-8 w-full max-w-4xl">
-                <motion.div 
-                    initial={{ opacity: 0, y: 20 }}
+            <main className="w-full flex-1 px-4 pb-20 pt-20 md:px-8 md:pt-8">
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="space-y-8"
+                    transition={{ duration: 0.16 }}
+                    className="mx-auto max-w-4xl space-y-6"
                 >
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight text-white mb-2">Settings</h1>
-                        <p className="text-zinc-400">Manage your profile and account settings.</p>
+                        <p className="app-kicker mb-1.5">Account</p>
+                        <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)] md:text-3xl">
+                            Settings
+                        </h1>
+                        <p className="mt-1 text-sm text-[var(--secondary)]">
+                            Manage your profile, integrations, privacy, and widget keys.
+                        </p>
                     </div>
 
-                    <div className="bg-black border border-white/10 rounded-2xl p-6 md:p-8 space-y-6">
-                        <section className="space-y-4">
-                            <h2 className="text-xl font-semibold text-white">Profile Information</h2>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium text-zinc-400">Email Address</label>
-                                <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-zinc-500 cursor-not-allowed">
-                                    {session?.user?.email}
+                    {/* Profile Section */}
+                    <section className="app-card p-6 space-y-4">
+                        <div>
+                            <h2 className="text-sm font-semibold text-[var(--foreground)]">Profile information</h2>
+                            <p className="mt-0.5 text-xs text-[var(--muted)]">How your account appears on the leaderboard and chains.</p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div>
+                                <label className="mb-1.5 block text-xs font-medium text-[var(--secondary)]">Email address</label>
+                                <div className="cursor-not-allowed rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-[var(--muted)]">
+                                    {session?.user?.email || '—'}
                                 </div>
-                                <p className="text-xs text-zinc-600">Email cannot be changed.</p>
+                                <p className="mt-1 text-[11px] text-[var(--muted)]">Email cannot be changed.</p>
                             </div>
 
-                            <form onSubmit={handleSave} className="space-y-4 pt-2">
-                                <div className="space-y-2">
-                                    <label htmlFor="username" className="text-sm font-medium text-zinc-400">Username</label>
+                            <form onSubmit={handleSave} className="space-y-2">
+                                <label htmlFor="username" className="block text-xs font-medium text-[var(--secondary)]">Username</label>
+                                <div className="flex gap-2">
                                     <input
                                         id="username"
                                         type="text"
                                         value={username}
                                         onChange={(e) => setUsername(e.target.value)}
                                         placeholder="Choose a unique username"
-                                        className="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-white/20 transition-all"
+                                        className="app-input flex-1"
                                         minLength={3}
                                         required
                                     />
-                                    <p className="text-xs text-zinc-500">Only letters, numbers, and underscores are allowed.</p>
-                                </div>
-
-                                {message.text && (
-                                    <div className={`p-4 rounded-xl text-sm ${
-                                        message.type === 'success' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 'bg-red-500/10 text-red-500 border border-red-500/20'
-                                    }`}>
-                                        {message.text}
-                                    </div>
-                                )}
-
-                                <div className="pt-2">
-                                    <LiquidButton 
-                                        type="submit" 
+                                    <button
+                                        type="submit"
                                         disabled={saving || loading}
-                                        className="w-full md:w-auto px-8 py-3 text-white"
+                                        className="app-btn-primary shrink-0"
                                     >
-                                        {saving ? 'Saving...' : 'Save Changes'}
-                                    </LiquidButton>
+                                        {saving ? 'Saving…' : 'Save'}
+                                    </button>
                                 </div>
+                                <p className="text-[11px] text-[var(--muted)]">Letters, numbers, and underscores only.</p>
                             </form>
-                        </section>
+                        </div>
 
-                        <div className="h-px bg-white/10 w-full" />
-
-                        <section className="space-y-4">
-                            <h2 className="text-xl font-semibold text-white">Gamification & Connections</h2>
-                            <p className="text-sm text-zinc-400">Connect your tools to earn points automatically based on your real-world work.</p>
-
-                            <div className="bg-white/5 border border-white/10 rounded-xl p-6 space-y-4">
-                                <div className="flex justify-between items-center">
-                                    <div>
-                                        <h3 className="font-medium text-white mb-1">Total Score</h3>
-                                        <div className={`text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r ${totalScoreAccentClass}`}>
-                                            {totalScore.toFixed(2)} <span className="text-sm text-zinc-500 font-normal">pts</span>
-                                        </div>
-                                        <p className="text-xs text-zinc-500 mt-2">
-                                            GitHub bonus: {githubPoints.toLocaleString()} pts | Chain bonus: {chainPoints.toLocaleString()} pts
-                                        </p>
-                                        <p className="text-xs text-zinc-500 mt-1">
-                                            Task score after idle: {baseScore.toFixed(2)} · Idle penalty: −{idlePenalty.toFixed(2)}
-                                        </p>
-                                    </div>
-                                </div>
+                        {message.text && (
+                            <div className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
+                                message.type === 'success'
+                                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                                    : 'border-red-500/30 bg-[var(--danger-soft)] text-[var(--danger)]'
+                            }`}>
+                                {message.text}
                             </div>
+                        )}
+                    </section>
 
-                            <div className="bg-white/5 border border-white/10 rounded-xl p-6">
-                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                    <div>
-                                        <h3 className="font-medium text-white mb-1 flex items-center gap-2">
-                                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                                <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd" />
-                                            </svg>
-                                            GitHub Integration
-                                        </h3>
-                                        <p className="text-sm text-zinc-400">
-                                            {githubUsername 
-                                                ? `Connected as @${githubUsername}` 
-                                                : 'Connect GitHub to earn +10 points for every commit.'}
-                                        </p>
-                                        {githubUsername && (
-                                            <p className="text-xs text-emerald-400 mt-1">
-                                                {githubCommitsTotal.toLocaleString()} commits synced
-                                            </p>
-                                        )}
-                                        {githubUsername && githubConnectedAt && (
-                                            <p className="text-xs text-zinc-500 mt-2">
-                                                Points are counted from {new Date(githubConnectedAt).toLocaleString()}; commits before you connected are not included. Private commits appear only if GitHub&apos;s &quot;Include private contributions on my profile&quot; setting is on.
-                                            </p>
-                                        )}
-                                        {githubUsername && (
-                                            <p className="text-xs text-zinc-500 mt-2">
-                                                Auto-sync checks every couple of minutes while this page is open{lastGithubSyncAt ? ` - last sync ${new Date(lastGithubSyncAt).toLocaleString()}` : ''}.
-                                            </p>
-                                        )}
-                                        {githubSyncError && (
-                                            <p className="text-xs text-amber-400 mt-2">
-                                                {githubSyncError}
-                                                {githubSyncRetryAt
-                                                    ? ` Next automatic retry: ${new Date(githubSyncRetryAt).toLocaleTimeString()}.`
-                                                    : ''}
-                                            </p>
-                                        )}
-                                        {!githubOAuthConfigured && (
-                                            <p className="text-xs text-amber-400 mt-2">
-                                                GitHub sign-in is not configured on this deployment.
-                                            </p>
-                                        )}
-                                    </div>
-                                    <div className="flex flex-wrap justify-end gap-2">
-                                        {githubUsername ? (
-                                            <>
-                                                <LiquidButton 
-                                                    onClick={handleSyncGithub}
-                                                    disabled={syncing}
-                                                    className="px-6 py-2 text-white"
-                                                >
-                                                    {syncing ? 'Loading...' : 'Sync Now'}
-                                                </LiquidButton>
-                                                {githubSyncError && (
-                                                    <LiquidButton
-                                                        onClick={handleConnectGithub}
-                                                        disabled={syncing}
-                                                        className="px-4 py-2 text-white"
-                                                        variant="outline"
-                                                    >
-                                                        Reconnect
-                                                    </LiquidButton>
-                                                )}
-                                                <button
-                                                    onClick={handleDisconnectGithub}
-                                                    disabled={syncing}
-                                                    className="px-4 py-2 text-red-500 hover:text-red-400 text-sm font-medium transition-colors border border-red-500/20 rounded-xl hover:bg-red-500/10"
-                                                >
-                                                    Disconnect
-                                                </button>
-                                            </>
-                                        ) : githubOAuthConfigured ? (
-                                            <LiquidButton 
-                                                onClick={handleConnectGithub}
-                                                className="px-6 py-2 text-white"
-                                                variant="outline"
-                                            >
-                                                Connect GitHub
-                                            </LiquidButton>
-                                        ) : null}
-                                    </div>
-                                </div>
+                    {/* Score & GitHub */}
+                    <section className="app-card p-6 space-y-5">
+                        <div className="flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-end">
+                            <div>
+                                <h2 className="text-sm font-semibold text-[var(--foreground)]">Live score summary</h2>
+                                <p className="mt-1 font-mono text-3xl font-semibold tracking-tight tabular-nums text-[var(--foreground)]">
+                                    <span className={totalScore < 0 ? 'text-[var(--danger)]' : 'text-[var(--accent-strong)]'}>
+                                        {totalScore.toFixed(2)}
+                                    </span>{' '}
+                                    <span className="font-sans text-xs font-normal text-[var(--muted)]">pts</span>
+                                </p>
                             </div>
-                        </section>
-
-                        <section className="space-y-4">
-                            <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4">
-                                <div>
-                                    <h2 className="text-xl font-semibold text-white">Tasks</h2>
-                                    <p className="mt-2 text-sm text-zinc-400">
-                                        Hide every task other people can see. Active, completed, and closed tasks are included.
-                                        You still see them on iTime. Show all tasks puts them back.
-                                    </p>
-                                </div>
-                                <LiquidButton
-                                    onClick={handleTaskVisibility}
-                                    disabled={tasksVisibilityBusy}
-                                    className="px-6 py-2 text-white"
-                                    variant="outline"
-                                >
-                                    {tasksVisibilityBusy ? 'Working...' : allTasksHidden ? 'Show all tasks' : 'Hide all tasks'}
-                                </LiquidButton>
+                            <div className="flex flex-wrap gap-4 text-xs text-[var(--muted)] tabular-nums">
+                                <span>Task <strong className="font-medium text-[var(--foreground)]">{baseScore.toFixed(2)}</strong></span>
+                                <span>GitHub <strong className="font-medium text-[var(--foreground)]">{githubPoints.toLocaleString()}</strong></span>
+                                <span>Chain <strong className="font-medium text-[var(--foreground)]">{chainPoints.toLocaleString()}</strong></span>
+                                <span className={idlePenalty > 0 ? 'text-[var(--danger)]' : ''}>
+                                    Idle <strong>−{idlePenalty.toFixed(2)}</strong>
+                                </span>
                             </div>
-                        </section>
+                        </div>
 
-                        <section className="space-y-4">
-                            <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4">
-                                <div>
-                                    <h2 className="text-xl font-semibold text-white">Android and Mac widgets</h2>
-                                    <p className="mt-2 text-sm text-zinc-400">
-                                        Create a key while you are signed in, then paste the same key into the Android widget and the Mac app.
-                                        Both widgets then show the live score and the running task from this account.
-                                        Creating a new key stops the old one. The full key is shown only once.
+                        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                            <div className="max-w-xl">
+                                <h3 className="flex items-center gap-2 text-sm font-medium text-[var(--foreground)]">
+                                    <svg className="h-4 w-4 text-[var(--secondary)]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd" />
+                                    </svg>
+                                    GitHub integration
+                                </h3>
+                                <p className="mt-1 text-xs text-[var(--secondary)]">
+                                    {githubUsername
+                                        ? `Connected as @${githubUsername} · ${githubCommitsTotal.toLocaleString()} commits synced`
+                                        : 'Connect GitHub to earn +10 points for every commit.'}
+                                </p>
+                                {githubUsername && githubConnectedAt && (
+                                    <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--muted)]">
+                                        Points count from {new Date(githubConnectedAt).toLocaleString()}. Auto-syncs while open
+                                        {lastGithubSyncAt ? ` (last sync ${new Date(lastGithubSyncAt).toLocaleString()})` : ''}.
                                     </p>
-                                </div>
-                                {widgetToken ? (
-                                    <div className="space-y-3">
-                                        <code className="block overflow-x-auto rounded-xl bg-black px-3 py-3 font-mono text-sm text-emerald-300">
-                                            {widgetToken}
-                                        </code>
-                                        <LiquidButton
-                                            onClick={handleCopyWidgetKey}
-                                            className="px-6 py-2 text-white"
-                                        >
-                                            {widgetCopied ? 'Copied' : 'Copy key'}
-                                        </LiquidButton>
-                                    </div>
-                                ) : widgetConnected ? (
-                                    <p className="text-sm text-zinc-300">
-                                        A key is already connected{widgetTokenPrefix ? ` (${widgetTokenPrefix})` : ''}.
-                                    </p>
-                                ) : (
-                                    <p className="text-sm text-zinc-400">No widget key yet.</p>
                                 )}
-                                <div className="flex flex-wrap gap-2">
-                                    <LiquidButton
-                                        onClick={handleCreateWidgetKey}
-                                        disabled={widgetBusy}
-                                        className="px-6 py-2 text-white"
-                                        variant="outline"
-                                    >
-                                        {widgetBusy ? 'Working...' : widgetConnected ? 'Create a new key' : 'Create key'}
-                                    </LiquidButton>
-                                    {widgetConnected ? (
+                                {githubSyncError && (
+                                    <p className="mt-1.5 text-xs text-[var(--warning)]">
+                                        {githubSyncError}
+                                        {githubSyncRetryAt ? ` Next retry: ${new Date(githubSyncRetryAt).toLocaleTimeString()}.` : ''}
+                                    </p>
+                                )}
+                                {!githubOAuthConfigured && (
+                                    <p className="mt-1.5 text-xs text-[var(--warning)]">
+                                        GitHub sign-in is not configured on this deployment.
+                                    </p>
+                                )}
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {githubUsername ? (
+                                    <>
+                                        <button type="button" onClick={handleSyncGithub} disabled={syncing} className="app-btn-secondary">
+                                            {syncing ? 'Syncing…' : 'Sync now'}
+                                        </button>
+                                        {githubSyncError && (
+                                            <button type="button" onClick={handleConnectGithub} disabled={syncing} className="app-btn-secondary">
+                                                Reconnect
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
-                                            onClick={handleDisconnectWidget}
-                                            disabled={widgetBusy}
-                                            className="px-4 py-2 text-red-500 hover:text-red-400 text-sm font-medium transition-colors border border-red-500/20 rounded-xl hover:bg-red-500/10 disabled:opacity-50"
+                                            onClick={handleDisconnectGithub}
+                                            disabled={syncing}
+                                            className="cursor-pointer rounded-lg border border-red-500/25 bg-[var(--danger-soft)] px-3.5 py-2 text-xs font-medium text-[var(--danger)] transition-opacity hover:opacity-85 disabled:opacity-45"
                                         >
                                             Disconnect
                                         </button>
-                                    ) : null}
-                                </div>
+                                    </>
+                                ) : githubOAuthConfigured ? (
+                                    <button type="button" onClick={handleConnectGithub} className="app-btn-primary">
+                                        Connect GitHub
+                                    </button>
+                                ) : null}
                             </div>
-                        </section>
+                        </div>
+                    </section>
 
-                        <div className="h-px bg-white/10 w-full" />
+                    {/* Privacy */}
+                    <section className="app-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
+                        <div className="max-w-xl">
+                            <h2 className="text-sm font-semibold text-[var(--foreground)]">Task visibility</h2>
+                            <p className="mt-1 text-xs leading-relaxed text-[var(--secondary)]">
+                                Hide every task other people can see. You still see them on iTime.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleTaskVisibility}
+                            disabled={tasksVisibilityBusy}
+                            className="app-btn-secondary shrink-0"
+                        >
+                            {tasksVisibilityBusy ? 'Working…' : allTasksHidden ? 'Show all tasks' : 'Hide all tasks'}
+                        </button>
+                    </section>
 
-                        <section className="space-y-4">
+                    {/* Widgets */}
+                    <section className="app-card space-y-4 p-6">
+                        <div>
+                            <h2 className="text-sm font-semibold text-[var(--foreground)]">Android &amp; Mac widgets</h2>
+                            <p className="mt-1 text-xs leading-relaxed text-[var(--secondary)]">
+                                Create a key while signed in and paste it into the Android widget or Mac app to display your live score and active task.
+                            </p>
+                        </div>
+
+                        {widgetToken ? (
+                            <div className="space-y-2.5">
+                                <code className="block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 font-mono text-xs text-[var(--accent-strong)]">
+                                    {widgetToken}
+                                </code>
+                                <button type="button" onClick={handleCopyWidgetKey} className="app-btn-primary">
+                                    {widgetCopied ? 'Copied' : 'Copy key'}
+                                </button>
+                            </div>
+                        ) : widgetConnected ? (
+                            <p className="text-xs text-[var(--secondary)]">
+                                A key is connected{widgetTokenPrefix ? ` (${widgetTokenPrefix})` : ''}.
+                            </p>
+                        ) : (
+                            <p className="text-xs text-[var(--muted)]">No widget key yet.</p>
+                        )}
+
+                        <div className="flex flex-wrap gap-2">
                             <button
                                 type="button"
-                                onClick={() => setIsRulesOpen((prev) => !prev)}
-                                className="w-full flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left hover:bg-white/10 transition-colors"
+                                onClick={handleCreateWidgetKey}
+                                disabled={widgetBusy}
+                                className="app-btn-secondary"
                             >
-                                <div>
-                                    <h2 className="text-xl font-semibold text-white">Rules & Formulas</h2>
-                                    <p className="text-sm text-zinc-400">Click to view how scoring works.</p>
-                                </div>
-                                <svg
-                                    className={`w-5 h-5 text-zinc-400 transition-transform ${isRulesOpen ? 'rotate-180' : ''}`}
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                </svg>
+                                {widgetBusy ? 'Working…' : widgetConnected ? 'Create new key' : 'Create key'}
                             </button>
-
-                            {isRulesOpen && (
-                                <div className="space-y-4">
-                                    <details className="rounded-xl border border-white/10 bg-white/5 p-4" open>
-                                        <summary className="cursor-pointer text-sm font-semibold text-white">Performance Score</summary>
-                                        <div className="mt-3 space-y-2 text-sm text-zinc-400">
-                                            <p className="font-mono text-zinc-300 bg-black/40 border border-white/10 rounded-md px-3 py-2 overflow-x-auto">
-                                                Score = CompletionRate x SpeedScore x VolumeBonus x 1000
-                                            </p>
-                                            <p>CompletionRate = CompletedTasks / TotalTasks</p>
-                                            <p>SpeedScore = 1 / max(AvgTimePerCompletedTaskHours, 0.5)</p>
-                                            <p>VolumeBonus = log10(CompletedTasks + 1) x 2</p>
-                                            <p className="text-xs text-zinc-500">If total tasks = 0 or completed tasks = 0, base score remains 0.</p>
-                                        </div>
-                                    </details>
-
-                                    <details className="rounded-xl border border-white/10 bg-white/5 p-4" open>
-                                        <summary className="cursor-pointer text-sm font-semibold text-white">Idle Penalty</summary>
-                                        <div className="mt-3 space-y-2 text-sm text-zinc-400">
-                                            <p>Penalty runs only when no task is active.</p>
-                                            <p>Rate: 0.001 points per second (about 3.6 points per hour).</p>
-                                            <p>Penalty timeline starts from the later of:</p>
-                                            <p>- 1 Apr 2026, 00:00 IST</p>
-                                            <p>- your first tracked task start time</p>
-                                        </div>
-                                    </details>
-
-                                    <details className="rounded-xl border border-white/10 bg-white/5 p-4" open>
-                                        <summary className="cursor-pointer text-sm font-semibold text-white">Bonus Points</summary>
-                                        <div className="mt-3 space-y-2 text-sm text-zinc-400">
-                                            <p>GitHub: +10 points per commit (from GitHub contribution data).</p>
-                                            <p>Chain rewards are individual and block-based:</p>
-                                            <p>- First 3h block: +10</p>
-                                            <p>- Next 3h block: +20</p>
-                                            <p>- Next 3h block: +30</p>
-                                            <p>...and so on for each completed 3h block.</p>
-                                        </div>
-                                    </details>
-                                </div>
+                            {widgetConnected && (
+                                <button
+                                    type="button"
+                                    onClick={handleDisconnectWidget}
+                                    disabled={widgetBusy}
+                                    className="cursor-pointer rounded-lg border border-red-500/25 bg-[var(--danger-soft)] px-3.5 py-2 text-xs font-medium text-[var(--danger)] transition-opacity hover:opacity-85 disabled:opacity-45"
+                                >
+                                    Disconnect
+                                </button>
                             )}
-                        </section>
-                    </div>
+                        </div>
+                    </section>
+
+                    {/* Scoring Rules Accordion */}
+                    <section className="app-card overflow-hidden">
+                        <button
+                            type="button"
+                            onClick={() => setIsRulesOpen((prev) => !prev)}
+                            className="flex w-full cursor-pointer items-center justify-between px-6 py-4 text-left transition-colors hover:bg-[var(--surface-2)]/50"
+                        >
+                            <div>
+                                <h2 className="text-sm font-semibold text-[var(--foreground)]">Rules &amp; formulas</h2>
+                                <p className="mt-0.5 text-xs text-[var(--muted)]">How score, idle penalty, and bonuses are calculated.</p>
+                            </div>
+                            <svg
+                                className={`h-4 w-4 text-[var(--muted)] transition-transform ${isRulesOpen ? 'rotate-180' : ''}`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+
+                        {isRulesOpen && (
+                            <div className="space-y-3 border-t border-[var(--border)] p-6 text-xs text-[var(--secondary)]">
+                                <div className="rounded-lg border border-[var(--border)] bg-[var(--background)]/50 p-4 space-y-1.5">
+                                    <p className="font-semibold text-[var(--foreground)]">Performance score</p>
+                                    <p className="font-mono text-[var(--accent-strong)]">
+                                        Score = CompletionRate × SpeedScore × VolumeBonus × 1000
+                                    </p>
+                                    <p>CompletionRate = CompletedTasks / TotalTasks</p>
+                                    <p>SpeedScore = 1 / max(AvgTimePerCompletedTaskHours, 0.5)</p>
+                                    <p>VolumeBonus = log10(CompletedTasks + 1) × 2</p>
+                                </div>
+                                <div className="rounded-lg border border-[var(--border)] bg-[var(--background)]/50 p-4 space-y-1.5">
+                                    <p className="font-semibold text-[var(--foreground)]">Idle penalty</p>
+                                    <p>Runs only when no task is active: 0.001 pts/sec (~3.6 pts/hr).</p>
+                                    <p>Starts from the later of 1 Apr 2026 (00:00 IST) or your first tracked task.</p>
+                                </div>
+                                <div className="rounded-lg border border-[var(--border)] bg-[var(--background)]/50 p-4 space-y-1.5">
+                                    <p className="font-semibold text-[var(--foreground)]">Bonus points</p>
+                                    <p>GitHub: +10 points per commit.</p>
+                                    <p>Chain: +10 for the first 3h block, +20 for the next, +30 for the next, and so on.</p>
+                                </div>
+                            </div>
+                        )}
+                    </section>
                 </motion.div>
             </main>
         </div>

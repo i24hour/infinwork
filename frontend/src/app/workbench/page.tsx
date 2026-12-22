@@ -37,7 +37,7 @@ const STATE_ORDER: Record<WorkState, number> = {
 function stateClass(state: WorkState): string {
     switch (state) {
         case 'active':
-            return 'border-[#d8ff3e]/40 bg-[#d8ff3e]/10 text-[#d8ff3e]';
+            return 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]';
         case 'paused':
             return 'border-amber-400/30 bg-amber-400/10 text-amber-300';
         case 'blocked':
@@ -71,11 +71,11 @@ function Stat({
     accent?: boolean;
 }) {
     return (
-        <div className="border border-[#2b2b25] bg-[#080807] p-3 md:p-4">
-            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#77776c]">{label}</p>
+        <div className="border border-[var(--border)] bg-[var(--background)] p-3 md:p-4">
+            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--muted)]">{label}</p>
             <p
                 className={`mt-2 font-mono text-xl md:text-2xl font-semibold tracking-tight ${
-                    accent ? 'text-[#d8ff3e]' : 'text-[#f4f1e8]'
+                    accent ? 'text-[var(--accent)]' : 'text-[var(--foreground)]'
                 }`}
             >
                 {value}
@@ -86,7 +86,7 @@ function Stat({
 
 function Label({ children }: { children: React.ReactNode }) {
     return (
-        <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#77776c]">{children}</p>
+        <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-[var(--muted)]">{children}</p>
     );
 }
 
@@ -102,20 +102,20 @@ function EditableField({
     multiline?: boolean;
 }) {
     return (
-        <label className="block border-t border-[#24241f] pt-3">
+        <label className="block border-t border-[var(--border)] pt-3">
             <Label>{label}</Label>
             {multiline ? (
                 <textarea
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
                     rows={3}
-                    className="mt-2 w-full resize-none border-0 bg-transparent p-0 text-sm leading-6 text-[#d9d6ca] outline-none placeholder:text-[#55554d] focus:text-[#f4f1e8]"
+                    className="mt-2 w-full resize-none border-0 bg-transparent p-0 text-sm leading-6 text-[var(--foreground)] outline-none placeholder:text-[var(--muted)] focus:text-[var(--foreground)]"
                 />
             ) : (
                 <input
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
-                    className="mt-2 w-full border-0 bg-transparent p-0 text-sm leading-6 text-[#d9d6ca] outline-none placeholder:text-[#55554d] focus:text-[#f4f1e8]"
+                    className="mt-2 w-full border-0 bg-transparent p-0 text-sm leading-6 text-[var(--foreground)] outline-none placeholder:text-[var(--muted)] focus:text-[var(--foreground)]"
                 />
             )}
         </label>
@@ -295,17 +295,17 @@ export default function WorkbenchPage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#050504] text-[#f4f1e8] selection:bg-[#d8ff3e] selection:text-black">
-            <header className="border-b border-[#24241f]">
+        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] selection:bg-[var(--accent-soft)] selection:text-[var(--foreground)]">
+            <header className="border-b border-[var(--border)]">
                 <div className="mx-auto flex h-16 max-w-[1500px] items-center justify-between px-4 md:px-8">
                     <Link href="/workers" className="group flex items-center gap-3">
-                        <span className="flex h-5 w-5 items-center justify-center border border-[#d8ff3e] text-[#d8ff3e] transition-colors group-hover:bg-[#d8ff3e] group-hover:text-black">
+                        <span className="flex h-5 w-5 items-center justify-center border border-[var(--accent)] text-[var(--accent)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-black">
                             <span className="h-1.5 w-1.5 bg-current" />
                         </span>
-                        <span className="text-sm font-semibold tracking-[-0.02em] text-[#f4f1e8]">
+                        <span className="text-sm font-semibold tracking-[-0.02em] text-[var(--foreground)]">
                             infinwork
                         </span>
-                        <span className="hidden font-mono text-[9px] uppercase tracking-[0.22em] text-[#77776c] sm:inline">
+                        <span className="hidden font-mono text-[9px] uppercase tracking-[0.22em] text-[var(--muted)] sm:inline">
                             / workbench
                         </span>
                     </Link>
@@ -315,7 +315,7 @@ export default function WorkbenchPage() {
                         </span>
                         <Link
                             href="/workers"
-                            className="border border-[#2b2b25] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.18em] text-[#aaa99d] transition-colors hover:border-[#d8ff3e]/60 hover:text-[#d8ff3e]"
+                            className="border border-[var(--border)] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--secondary)] transition-colors hover:border-[var(--accent)]/60 hover:text-[var(--accent)]"
                         >
                             Back to app ↗
                         </Link>
@@ -326,10 +326,10 @@ export default function WorkbenchPage() {
             <main className="mx-auto max-w-[1500px] px-4 py-8 md:px-8 md:py-12">
                 <div className="mb-8 flex items-end justify-between gap-6">
                     <div>
-                        <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-[#77776c]">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-[var(--muted)]">
                             Compile work, not tasks
                         </p>
-                        <h1 className="mt-3 max-w-4xl text-3xl font-semibold leading-[1.02] tracking-[-0.045em] text-[#f4f1e8] md:text-5xl">
+                        <h1 className="mt-3 max-w-4xl text-3xl font-semibold leading-[1.02] tracking-[-0.045em] text-[var(--foreground)] md:text-5xl">
                             What work are you trying to do?
                         </h1>
                         <p className="mt-4 max-w-2xl text-sm leading-6 text-[#99988c] md:text-base">
@@ -346,7 +346,7 @@ export default function WorkbenchPage() {
 
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
                     <div className="min-w-0 space-y-6">
-                        <section className="relative overflow-hidden border border-[#2b2b25] bg-[#0a0a08]">
+                        <section className="relative overflow-hidden border border-[var(--border)] bg-[var(--surface)] rounded-xl">
                             <div
                                 className="pointer-events-none absolute inset-0 opacity-40"
                                 style={{
@@ -374,16 +374,16 @@ export default function WorkbenchPage() {
                                     }}
                                     placeholder="Build the Workbench. Write the essay. Automate the scraping pipeline. Learn enough to decide."
                                     rows={3}
-                                    className="mt-5 w-full resize-none border-0 bg-transparent p-0 text-2xl font-medium leading-[1.35] tracking-[-0.03em] text-[#f4f1e8] outline-none placeholder:text-[#4d4d45] md:text-4xl"
+                                    className="mt-5 w-full resize-none border-0 bg-transparent p-0 text-2xl font-medium leading-[1.35] tracking-[-0.03em] text-[var(--foreground)] outline-none placeholder:text-[var(--muted)] md:text-4xl"
                                 />
-                                <div className="mt-5 flex flex-col gap-3 border-t border-[#24241f] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="mt-5 flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
                                     <div className="flex flex-wrap items-center gap-3">
                                         <select
                                             value={preset}
                                             onChange={(event) =>
                                                 setPreset(event.target.value as TimePreset)
                                             }
-                                            className="border border-[#2b2b25] bg-[#080807] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.15em] text-[#aaa99d] outline-none focus:border-[#d8ff3e]/60"
+                                            className="border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.15em] text-[var(--secondary)] outline-none focus:border-[var(--accent)]/60"
                                         >
                                             {TIME_PRESETS.map((option) => (
                                                 <option key={option.value} value={option.value}>
@@ -391,7 +391,7 @@ export default function WorkbenchPage() {
                                                 </option>
                                             ))}
                                         </select>
-                                        <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-[#5e5e54]">
+                                        <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-[var(--muted)]">
                                             {isCompiling ? 'compiling…' : 'one work at a time'}
                                         </span>
                                     </div>
@@ -399,7 +399,7 @@ export default function WorkbenchPage() {
                                         type="button"
                                         onClick={() => handleCompile()}
                                         disabled={isCompiling || !title.trim()}
-                                        className="inline-flex items-center justify-center gap-3 bg-[#d8ff3e] px-5 py-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-black transition-colors hover:bg-[#e6ff86] disabled:cursor-not-allowed disabled:opacity-30"
+                                        className="inline-flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-transparent bg-[var(--accent)] px-5 py-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-white transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:border-[var(--border-strong)] disabled:bg-[var(--surface-2)] disabled:text-[var(--muted)]"
                                     >
                                         {isCompiling ? 'Compiling' : 'Compile work'}
                                         <span aria-hidden="true">→</span>
@@ -411,7 +411,7 @@ export default function WorkbenchPage() {
                                     </p>
                                 )}
                                 {notice && (
-                                    <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.1em] text-[#d8ff3e]">
+                                    <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent)]">
                                         {notice}
                                     </p>
                                 )}
@@ -430,7 +430,7 @@ export default function WorkbenchPage() {
                                                 setTitle(example);
                                                 handleCompile(example);
                                             }}
-                                            className="border border-[#24241f] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.08em] text-[#7d7d70] transition-colors hover:border-[#d8ff3e]/50 hover:text-[#d8ff3e]"
+                                            className="border border-[var(--border)] px-2.5 py-1.5 text-left font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--muted)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
                                         >
                                             {example}
                                         </button>
@@ -439,7 +439,7 @@ export default function WorkbenchPage() {
                             </div>
                             {isCompiling && (
                                 <motion.div
-                                    className="absolute bottom-0 left-0 h-[2px] bg-[#d8ff3e]"
+                                    className="absolute bottom-0 left-0 h-[2px] bg-[var(--accent)]"
                                     initial={{ width: '0%' }}
                                     animate={{ width: '100%' }}
                                     transition={{ duration: 0.42, ease: 'easeOut' }}
@@ -453,20 +453,20 @@ export default function WorkbenchPage() {
                                 initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ duration: 0.24, ease: 'easeOut' }}
-                                className="border border-[#d8ff3e]/35 bg-[#0a0a08]"
+                                className="border border-[var(--accent)]/35 bg-[var(--surface)] rounded-xl"
                             >
-                                <div className="flex flex-col gap-3 border-b border-[#2b2b25] p-5 md:flex-row md:items-center md:justify-between md:p-6">
+                                <div className="flex flex-col gap-3 border-b border-[var(--border)] p-5 md:flex-row md:items-center md:justify-between md:p-6">
                                     <div>
                                         <Label>Work protocol / draft</Label>
-                                        <h2 className="mt-2 text-2xl font-semibold tracking-[-0.035em] text-[#f4f1e8] md:text-3xl">
+                                        <h2 className="mt-2 text-2xl font-semibold tracking-[-0.035em] text-[var(--foreground)] md:text-3xl">
                                             {compiled.title}
                                         </h2>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <span className="border border-[#d8ff3e]/40 bg-[#d8ff3e]/10 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-[#d8ff3e]">
+                                        <span className="border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--accent)]">
                                             Verdict: Invest
                                         </span>
-                                        <span className="border border-[#2b2b25] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-[#8e8e80]">
+                                        <span className="border border-[var(--border)] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--secondary)]">
                                             {compiled.impactClass}
                                         </span>
                                     </div>
@@ -494,7 +494,7 @@ export default function WorkbenchPage() {
                                         />
                                     </div>
                                     <div className="space-y-4">
-                                        <label className="block border-t border-[#24241f] pt-3">
+                                        <label className="block border-t border-[var(--border)] pt-3">
                                             <Label>Time budget / hours</Label>
                                             <input
                                                 type="number"
@@ -509,7 +509,7 @@ export default function WorkbenchPage() {
                                                         ),
                                                     })
                                                 }
-                                                className="mt-2 w-full border-0 bg-transparent p-0 font-mono text-2xl font-semibold text-[#f4f1e8] outline-none"
+                                                className="mt-2 w-full border-0 bg-transparent p-0 font-mono text-2xl font-semibold text-[var(--foreground)] outline-none"
                                             />
                                         </label>
                                         <EditableField
@@ -518,7 +518,7 @@ export default function WorkbenchPage() {
                                             onChange={(value) => updateCompiled({ nextMove: value })}
                                             multiline
                                         />
-                                        <div className="border-t border-[#24241f] pt-3">
+                                        <div className="border-t border-[var(--border)] pt-3">
                                             <Label>Kill criteria</Label>
                                             <ul className="mt-2 space-y-2">
                                                 {compiled.killCriteria.map((criterion) => (
@@ -532,16 +532,16 @@ export default function WorkbenchPage() {
                                                 ))}
                                             </ul>
                                         </div>
-                                        <div className="flex items-center justify-between border-t border-[#24241f] pt-3">
+                                        <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
                                             <Label>Optionality</Label>
-                                            <span className="font-mono text-sm text-[#d8ff3e]">
+                                            <span className="font-mono text-sm text-[var(--accent)]">
                                                 +{compiled.optionality} options
                                             </span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="flex flex-col gap-3 border-t border-[#2b2b25] p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
+                                <div className="flex flex-col gap-3 border-t border-[var(--border)] p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
                                     <p className="max-w-md font-mono text-[9px] uppercase leading-4 tracking-[0.1em] text-[#66665c]">
                                         These fields belong to the work, not the app. Edit them
                                         before you commit.
@@ -553,21 +553,21 @@ export default function WorkbenchPage() {
                                                 setCompiled(null);
                                                 setNotice('Draft discarded.');
                                             }}
-                                            className="border border-[#2b2b25] px-4 py-3 font-mono text-[9px] uppercase tracking-[0.16em] text-[#8e8e80] transition-colors hover:border-red-500/40 hover:text-red-300"
+                                            className="border border-[var(--border)] px-4 py-3 font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--secondary)] transition-colors hover:border-red-500/40 hover:text-red-300"
                                         >
                                             Discard
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => handleCompile(compiled.title)}
-                                            className="border border-[#2b2b25] px-4 py-3 font-mono text-[9px] uppercase tracking-[0.16em] text-[#aaa99d] transition-colors hover:border-[#d8ff3e]/50 hover:text-[#d8ff3e]"
+                                            className="border border-[var(--border)] px-4 py-3 font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--secondary)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
                                         >
                                             Recompile
                                         </button>
                                         <button
                                             type="button"
                                             onClick={approveCompiled}
-                                            className="bg-[#d8ff3e] px-5 py-3 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-black transition-colors hover:bg-[#e6ff86]"
+                                            className="bg-[var(--accent)] px-5 py-3 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-white transition-opacity hover:opacity-90"
                                         >
                                             Approve & start →
                                         </button>
@@ -580,17 +580,17 @@ export default function WorkbenchPage() {
                                 initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ duration: 0.22, ease: 'easeOut' }}
-                                className="border border-[#2b2b25] bg-[#0a0a08]"
+                                className="border border-[var(--border)] bg-[var(--surface)] rounded-xl"
                             >
-                                <div className="flex flex-col gap-3 border-b border-[#2b2b25] p-5 md:flex-row md:items-start md:justify-between md:p-6">
+                                <div className="flex flex-col gap-3 border-b border-[var(--border)] p-5 md:flex-row md:items-start md:justify-between md:p-6">
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <StateBadge state={selectedWork.state} />
-                                            <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#77776c]">
+                                            <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--muted)]">
                                                 Workbench / {selectedWork.impactClass}
                                             </span>
                                         </div>
-                                        <h2 className="mt-3 text-2xl font-semibold tracking-[-0.035em] text-[#f4f1e8] md:text-3xl">
+                                        <h2 className="mt-3 text-2xl font-semibold tracking-[-0.035em] text-[var(--foreground)] md:text-3xl">
                                             {selectedWork.title}
                                         </h2>
                                         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#b5b3a7]">
@@ -600,7 +600,7 @@ export default function WorkbenchPage() {
                                     <button
                                         type="button"
                                         onClick={newWork}
-                                        className="w-fit border border-[#2b2b25] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.16em] text-[#8e8e80] transition-colors hover:border-[#d8ff3e]/50 hover:text-[#d8ff3e]"
+                                        className="w-fit border border-[var(--border)] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--secondary)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
                                     >
                                         New work +
                                     </button>
@@ -629,7 +629,7 @@ export default function WorkbenchPage() {
                                 <div className="px-5 md:px-6">
                                     <div className="h-1.5 w-full overflow-hidden bg-[#1d1d18]">
                                         <div
-                                            className="h-full bg-[#d8ff3e] transition-[width] duration-300"
+                                            className="h-full bg-[var(--accent)] transition-[width] duration-300"
                                             style={{
                                                 width: `${Math.min(
                                                     100,
@@ -655,30 +655,30 @@ export default function WorkbenchPage() {
 
                                 <div className="grid gap-5 p-5 md:grid-cols-2 md:p-6">
                                     <div className="space-y-5">
-                                        <div className="border border-[#d8ff3e]/30 bg-[#d8ff3e]/[0.045] p-4">
+                                        <div className="border border-[var(--accent)]/30 bg-[var(--accent)]/[0.045] p-4">
                                             <Label>Next irreversible move</Label>
-                                            <p className="mt-2 text-sm leading-6 text-[#f4f1e8]">
+                                            <p className="mt-2 text-sm leading-6 text-[var(--foreground)]">
                                                 {selectedWork.nextMove}
                                             </p>
                                             <div className="mt-4 flex flex-wrap gap-2">
                                                 <button
                                                     type="button"
                                                     onClick={() => addTime(0.5)}
-                                                    className="border border-[#d8ff3e]/40 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[#d8ff3e] transition-colors hover:bg-[#d8ff3e] hover:text-black"
+                                                    className="border border-[var(--accent)]/40 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-black"
                                                 >
                                                     +30m
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => addTime(1)}
-                                                    className="border border-[#d8ff3e]/40 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[#d8ff3e] transition-colors hover:bg-[#d8ff3e] hover:text-black"
+                                                    className="border border-[var(--accent)]/40 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-black"
                                                 >
                                                     +1h
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={logProof}
-                                                    className="border border-[#2b2b25] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[#aaa99d] transition-colors hover:border-[#d8ff3e]/50 hover:text-[#d8ff3e]"
+                                                    className="border border-[var(--border)] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--secondary)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
                                                 >
                                                     Log proof
                                                 </button>
@@ -702,19 +702,19 @@ export default function WorkbenchPage() {
                                     </div>
 
                                     <div className="space-y-4">
-                                        <div className="border-t border-[#24241f] pt-3">
+                                        <div className="border-t border-[var(--border)] pt-3">
                                             <Label>Primary metric</Label>
-                                            <p className="mt-2 text-sm leading-6 text-[#d9d6ca]">
+                                            <p className="mt-2 text-sm leading-6 text-[var(--foreground)]">
                                                 {selectedWork.metric}
                                             </p>
                                         </div>
-                                        <div className="border-t border-[#24241f] pt-3">
+                                        <div className="border-t border-[var(--border)] pt-3">
                                             <Label>Proof</Label>
-                                            <p className="mt-2 text-sm leading-6 text-[#d9d6ca]">
+                                            <p className="mt-2 text-sm leading-6 text-[var(--foreground)]">
                                                 {selectedWork.proof}
                                             </p>
                                         </div>
-                                        <label className="block border-t border-[#24241f] pt-3">
+                                        <label className="block border-t border-[var(--border)] pt-3">
                                             <Label>Actual impact / target is 1.0x</Label>
                                             <input
                                                 type="number"
@@ -730,25 +730,25 @@ export default function WorkbenchPage() {
                                                         ),
                                                     })
                                                 }
-                                                className="mt-2 w-full border-0 bg-transparent p-0 font-mono text-2xl font-semibold text-[#f4f1e8] outline-none"
+                                                className="mt-2 w-full border-0 bg-transparent p-0 font-mono text-2xl font-semibold text-[var(--foreground)] outline-none"
                                             />
                                         </label>
-                                        <div className="flex items-center justify-between border-t border-[#24241f] pt-3">
+                                        <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
                                             <Label>Optionality</Label>
-                                            <span className="font-mono text-sm text-[#d8ff3e]">
+                                            <span className="font-mono text-sm text-[var(--accent)]">
                                                 +{selectedWork.optionality} options
                                             </span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="flex flex-col gap-3 border-t border-[#2b2b25] p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
+                                <div className="flex flex-col gap-3 border-t border-[var(--border)] p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
                                     <div className="flex flex-wrap gap-2">
                                         {selectedWork.state === 'active' && (
                                             <button
                                                 type="button"
                                                 onClick={togglePause}
-                                                className="border border-[#2b2b25] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[#aaa99d] transition-colors hover:border-amber-400/50 hover:text-amber-300"
+                                                className="border border-[var(--border)] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--secondary)] transition-colors hover:border-amber-400/50 hover:text-amber-300"
                                             >
                                                 Pause
                                             </button>
@@ -758,7 +758,7 @@ export default function WorkbenchPage() {
                                             <button
                                                 type="button"
                                                 onClick={togglePause}
-                                                className="border border-[#2b2b25] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[#aaa99d] transition-colors hover:border-[#d8ff3e]/50 hover:text-[#d8ff3e]"
+                                                className="border border-[var(--border)] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--secondary)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
                                             >
                                                 Resume
                                             </button>
@@ -786,7 +786,7 @@ export default function WorkbenchPage() {
                                                 <button
                                                     type="button"
                                                     onClick={abandonWork}
-                                                    className="border border-[#2b2b25] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[#77776c] transition-colors hover:border-zinc-500/50 hover:text-zinc-300"
+                                                    className="border border-[var(--border)] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--muted)] transition-colors hover:border-zinc-500/50 hover:text-zinc-300"
                                                 >
                                                     Abandon
                                                 </button>
@@ -798,7 +798,7 @@ export default function WorkbenchPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => updateSelected({ state: 'active' })}
-                                                className="border border-[#2b2b25] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[#aaa99d] transition-colors hover:border-[#d8ff3e]/50 hover:text-[#d8ff3e]"
+                                                className="border border-[var(--border)] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--secondary)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
                                             >
                                                 Reopen
                                             </button>
@@ -812,11 +812,11 @@ export default function WorkbenchPage() {
                                 </div>
                             </motion.section>
                         ) : (
-                            <section className="border border-dashed border-[#2b2b25] bg-[#080807] p-8 md:p-12">
-                                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#77776c]">
+                            <section className="border border-dashed border-[var(--border)] bg-[var(--background)] p-8 md:p-12">
+                                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-[var(--muted)]">
                                     No protocol loaded
                                 </p>
-                                <h2 className="mt-4 text-2xl font-semibold tracking-[-0.03em] text-[#f4f1e8]">
+                                <h2 className="mt-4 text-2xl font-semibold tracking-[-0.03em] text-[var(--foreground)]">
                                     Start with one piece of work.
                                 </h2>
                                 <p className="mt-3 max-w-xl text-sm leading-6 text-[#99988c]">
@@ -826,7 +826,7 @@ export default function WorkbenchPage() {
                                 <button
                                     type="button"
                                     onClick={startFirstWork}
-                                    className="mt-6 border border-[#d8ff3e]/50 px-4 py-3 font-mono text-[9px] uppercase tracking-[0.16em] text-[#d8ff3e] transition-colors hover:bg-[#d8ff3e] hover:text-black"
+                                    className="mt-6 border border-[var(--accent)]/50 px-4 py-3 font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-black"
                                 >
                                     Load first work: Build the Workbench →
                                 </button>
@@ -835,8 +835,8 @@ export default function WorkbenchPage() {
                     </div>
 
                     <aside className="space-y-6">
-                        <section className="border border-[#2b2b25] bg-[#0a0a08]">
-                            <div className="flex items-center justify-between border-b border-[#2b2b25] p-4">
+                        <section className="border border-[var(--border)] bg-[var(--surface)] rounded-xl">
+                            <div className="flex items-center justify-between border-b border-[var(--border)] p-4">
                                 <div>
                                     <Label>Portfolio</Label>
                                     <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-[#66665c]">
@@ -846,7 +846,7 @@ export default function WorkbenchPage() {
                                 <button
                                     type="button"
                                     onClick={newWork}
-                                    className="border border-[#2b2b25] px-2 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[#8e8e80] transition-colors hover:border-[#d8ff3e]/50 hover:text-[#d8ff3e]"
+                                    className="border border-[var(--border)] px-2 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--secondary)] transition-colors hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
                                 >
                                     + New
                                 </button>
@@ -854,14 +854,14 @@ export default function WorkbenchPage() {
                             <div className="max-h-[520px] space-y-2 overflow-y-auto p-3 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                                 {sortedWorks.length === 0 ? (
                                     <div className="p-4">
-                                        <p className="text-sm leading-6 text-[#77776c]">
+                                        <p className="text-sm leading-6 text-[var(--muted)]">
                                             No works compiled yet. The first one is the work in
                                             front of you.
                                         </p>
                                         <button
                                             type="button"
                                             onClick={startFirstWork}
-                                            className="mt-4 w-full border border-[#d8ff3e]/40 px-3 py-2.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[#d8ff3e] transition-colors hover:bg-[#d8ff3e] hover:text-black"
+                                            className="mt-4 w-full border border-[var(--accent)]/40 px-3 py-2.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-black"
                                         >
                                             Load first work →
                                         </button>
@@ -879,8 +879,8 @@ export default function WorkbenchPage() {
                                                 }}
                                                 className={`w-full border p-3 text-left transition-colors ${
                                                     selected
-                                                        ? 'border-[#d8ff3e]/60 bg-[#d8ff3e]/[0.06]'
-                                                        : 'border-[#24241f] bg-[#080807] hover:border-[#3a3a31]'
+                                                        ? 'border-[var(--accent)]/60 bg-[var(--accent)]/[0.06]'
+                                                        : 'border-[var(--border)] bg-[var(--background)] hover:border-[#3a3a31]'
                                                 }`}
                                             >
                                                 <div className="flex items-start justify-between gap-2">
@@ -889,12 +889,12 @@ export default function WorkbenchPage() {
                                                     </span>
                                                     <StateBadge state={work.state} />
                                                 </div>
-                                                <div className="mt-3 grid grid-cols-3 gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[#77776c]">
+                                                <div className="mt-3 grid grid-cols-3 gap-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--muted)]">
                                                     <span>{formatHours(work.hoursInvested)}</span>
                                                     <span>{impactPerHour(work).toFixed(2)}/h</span>
                                                     <span>{work.proofs} proofs</span>
                                                 </div>
-                                                <div className="mt-2 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.1em] text-[#55554d]">
+                                                <div className="mt-2 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.1em] text-[var(--muted)]">
                                                     <span>{work.impactClass}</span>
                                                     <span>{impactMultiple(work).toFixed(2)}x impact</span>
                                                 </div>
@@ -904,12 +904,12 @@ export default function WorkbenchPage() {
                                 )}
                             </div>
                             {works.length > 0 && (
-                                <div className="grid grid-cols-3 border-t border-[#2b2b25] p-3 text-center">
+                                <div className="grid grid-cols-3 border-t border-[var(--border)] p-3 text-center">
                                     <div>
                                         <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-[#66665c]">
                                             works
                                         </p>
-                                        <p className="mt-1 font-mono text-sm text-[#f4f1e8]">
+                                        <p className="mt-1 font-mono text-sm text-[var(--foreground)]">
                                             {totals.works}
                                         </p>
                                     </div>
@@ -917,7 +917,7 @@ export default function WorkbenchPage() {
                                         <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-[#66665c]">
                                             proofs
                                         </p>
-                                        <p className="mt-1 font-mono text-sm text-[#f4f1e8]">
+                                        <p className="mt-1 font-mono text-sm text-[var(--foreground)]">
                                             {totals.proofs}
                                         </p>
                                     </div>
@@ -925,7 +925,7 @@ export default function WorkbenchPage() {
                                         <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-[#66665c]">
                                             hours
                                         </p>
-                                        <p className="mt-1 font-mono text-sm text-[#f4f1e8]">
+                                        <p className="mt-1 font-mono text-sm text-[var(--foreground)]">
                                             {formatHours(totals.hours)}
                                         </p>
                                     </div>
@@ -933,30 +933,30 @@ export default function WorkbenchPage() {
                             )}
                         </section>
 
-                        <section className="border border-[#2b2b25] bg-[#0a0a08] p-4">
+                        <section className="border border-[var(--border)] bg-[var(--surface)] rounded-xl p-4">
                             <Label>Operating rule</Label>
                             <p className="mt-3 text-sm leading-6 text-[#b5b3a7]">
                                 The work defines the parameters. The system does not impose a
                                 universal score. It compiles the instrument for the work in front
                                 of you.
                             </p>
-                            <div className="mt-4 space-y-2 border-t border-[#24241f] pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-[#66665c]">
+                            <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-[#66665c]">
                                 <p>
-                                    <span className="text-[#d8ff3e]">01</span> compile the work
+                                    <span className="text-[var(--accent)]">01</span> compile the work
                                 </p>
                                 <p>
-                                    <span className="text-[#d8ff3e]">02</span> invest the time box
+                                    <span className="text-[var(--accent)]">02</span> invest the time box
                                 </p>
                                 <p>
-                                    <span className="text-[#d8ff3e]">03</span> log proof, not vibes
+                                    <span className="text-[var(--accent)]">03</span> log proof, not vibes
                                 </p>
                                 <p>
-                                    <span className="text-[#d8ff3e]">04</span> compound what works
+                                    <span className="text-[var(--accent)]">04</span> compound what works
                                 </p>
                             </div>
                         </section>
 
-                        <p className="px-1 font-mono text-[9px] uppercase leading-4 tracking-[0.12em] text-[#55554d]">
+                        <p className="px-1 font-mono text-[9px] uppercase leading-4 tracking-[0.12em] text-[var(--muted)]">
                             Local prototype. Data stays in this browser. No account, no server,
                             no fake AI. Just the compiler.
                         </p>

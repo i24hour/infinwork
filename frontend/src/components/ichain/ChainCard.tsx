@@ -6,6 +6,13 @@ import { useState } from 'react';
 import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 
+interface ChainMember {
+    name?: string;
+    image?: string | null;
+    isWorking?: boolean;
+    isMe?: boolean;
+}
+
 interface ChainCardProps {
     chain: {
         _id: string;
@@ -13,7 +20,7 @@ interface ChainCardProps {
         status: 'Active' | 'Idle' | 'Burst';
         totalTime: number;
         maxTime?: number;
-        members: any[];
+        members: ChainMember[];
         burstAt?: number;
         isOwner?: boolean;
         createdAt?: string | Date;
@@ -28,7 +35,6 @@ export function ChainCard({ chain, rank, onDelete }: ChainCardProps) {
     const [isDeleting, setIsDeleting] = useState(false);
     const [isCopied, setIsCopied] = useState(false);
     const activeMembers = (chain.members || []).filter(m => m.isWorking).length;
-    
     const canDelete = Boolean(chain.isOwner);
 
     const handleDelete = async (e: React.MouseEvent) => {
@@ -66,18 +72,18 @@ export function ChainCard({ chain, rank, onDelete }: ChainCardProps) {
     const handleShare = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        
         const url = `${window.location.origin}/ichain/${chain._id}`;
         navigator.clipboard.writeText(url);
         setIsCopied(true);
+        toast({ variant: 'success', title: 'Invite link copied' });
         setTimeout(() => setIsCopied(false), 2000);
     };
-    
-    const statusColors = {
-        Active: 'text-green-500 border-green-500/30 bg-green-500/10',
-        Idle: 'text-yellow-500 border-yellow-500/30 bg-yellow-500/10',
-        Burst: 'text-red-500 border-red-500/30 bg-red-500/10',
-    };
+
+    const statusMeta = {
+        Active: { dot: 'bg-[var(--accent)]', text: 'text-[var(--accent-strong)]', pill: 'border-[var(--accent-border)] bg-[var(--accent-soft)]' },
+        Idle: { dot: 'bg-[var(--warning)]', text: 'text-[var(--warning)]', pill: 'border-amber-500/30 bg-amber-500/10' },
+        Burst: { dot: 'bg-[var(--danger)]', text: 'text-[var(--danger)]', pill: 'border-red-500/30 bg-red-500/10' },
+    }[chain.status];
 
     const formatTime = (seconds: number) => {
         const h = Math.floor(seconds / 3600);
@@ -90,142 +96,119 @@ export function ChainCard({ chain, rank, onDelete }: ChainCardProps) {
         if (!value) return null;
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return null;
-
-        return {
-            date: date.toLocaleDateString('en-IN', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-            }),
-            time: date.toLocaleTimeString('en-IN', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true,
-            }),
-        };
+        return date.toLocaleDateString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+        });
     };
 
     const createdAt = formatCreatedAt(chain.createdAt);
 
     return (
-        <Link href={`/ichain/${chain._id}`}>
+        <Link href={`/ichain/${chain._id}`} className="group block h-full">
             <motion.div
-                whileHover={{ y: -4, scale: 1.01 }}
-                whileTap={{ scale: 0.98 }}
-                className={`bg-black border border-white/10 rounded-2xl p-6 hover:border-white/20 transition-all cursor-pointer group relative overflow-hidden ${chain.status === 'Burst' ? 'shake-subtle' : ''}`}
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.15 }}
+                className="app-card app-card-interactive flex h-full flex-col justify-between p-5"
             >
-                {/* Rank Badge */}
-                {rank && (
-                    <div className="absolute top-0 right-0 z-20">
-                        <div className={`
-                            px-3 py-1 rounded-bl-xl font-bold text-[10px] uppercase tracking-widest
-                            ${rank === 1 ? 'bg-yellow-500 text-black' : 
-                              rank === 2 ? 'bg-zinc-300 text-black' : 
-                              rank === 3 ? 'bg-amber-700 text-white' : 'bg-white/10 text-zinc-400'}
-                        `}>
-                            Rank #{rank}
-                        </div>
-                    </div>
-                )}
-                {/* Glow effect based on status */}
-                <div className={`absolute -inset-0.5 rounded-2xl blur opacity-0 group-hover:opacity-20 transition-opacity duration-500 ${
-                    chain.status === 'Active' ? 'bg-green-500' : 
-                    chain.status === 'Idle' ? 'bg-yellow-500' : 'bg-red-500'
-                }`}></div>
-
-                <div className="relative z-10 space-y-4">
-                    <div className="flex justify-between items-start">
-                        <div>
+                <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                                <h3 className="text-xl font-bold text-white group-hover:text-white/90 transition-colors">
+                                {rank && (
+                                    <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--secondary)]">
+                                        #{rank}
+                                    </span>
+                                )}
+                                <h3 className="truncate text-[15px] font-semibold text-[var(--foreground)] group-hover:text-[var(--accent-strong)] transition-colors">
                                     {chain.name}
                                 </h3>
-                                <button
-                                    onClick={handleShare}
-                                    className="p-1 text-zinc-500 hover:text-white transition-colors"
-                                    title="Share Chain"
-                                >
-                                    {isCopied ? (
-                                        <svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                        </svg>
-                                    ) : (
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                                        </svg>
-                                    )}
-                                </button>
-                                {canDelete && (
-                                    <button
-                                        onClick={handleDelete}
-                                        disabled={isDeleting}
-                                        className="p-1 text-zinc-500 hover:text-red-500 transition-colors"
-                                        title="Delete Chain"
-                                    >
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                        </svg>
-                                    </button>
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusMeta.pill} ${statusMeta.text}`}>
+                                    <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot} ${chain.status === 'Active' ? 'animate-pulse-live' : ''}`} />
+                                    {chain.status}
+                                </span>
+                                {createdAt && (
+                                    <span className="text-[11px] text-[var(--muted)]">{createdAt}</span>
                                 )}
                             </div>
-                            <div className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border mt-2 ${statusColors[chain.status]}`}>
-                                {chain.status}
-                            </div>
-                            {createdAt && (
-                                <div className="mt-2 text-[11px] text-zinc-500">
-                                    Created {createdAt.date}, {createdAt.time}
-                                </div>
-                            )}
                         </div>
-                        <div className="text-right">
-                            <span className="block text-[10px] uppercase tracking-wider font-semibold text-zinc-500">Total Chain Time</span>
-                            <span className="text-2xl font-mono font-bold text-white">
-                                {formatTime(chain.totalTime)}
-                            </span>
+
+                        <div className="flex shrink-0 items-center gap-0.5">
+                            <button
+                                type="button"
+                                onClick={handleShare}
+                                className="rounded-md p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--foreground)]"
+                                title="Share chain"
+                                aria-label="Share chain"
+                            >
+                                {isCopied ? (
+                                    <svg className="h-3.5 w-3.5 text-[var(--accent-strong)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                ) : (
+                                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                                    </svg>
+                                )}
+                            </button>
+                            {canDelete && (
+                                <button
+                                    type="button"
+                                    onClick={handleDelete}
+                                    disabled={isDeleting}
+                                    className="rounded-md p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                                    title="Delete chain"
+                                    aria-label="Delete chain"
+                                >
+                                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            )}
                         </div>
                     </div>
 
-                    <div className="pt-4 border-t border-white/10 flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                            <div className="flex -space-x-2">
-                                {(chain.members || []).slice(0, 3).map((member, i) => (
-                                    <div key={i} className="w-8 h-8 rounded-full border-2 border-black bg-white/10 flex items-center justify-center text-[10px] text-white overflow-hidden">
-                                        {member.image ? <img src={member.image} alt="" /> : (member.name || '?')[0]}
-                                    </div>
-                                ))}
-                                {(chain.members || []).length > 3 && (
-                                    <div className="w-8 h-8 rounded-full border-2 border-black bg-zinc-800 flex items-center justify-center text-[10px] text-zinc-400">
-                                        +{(chain.members || []).length - 3}
-                                    </div>
-                                )}
-                            </div>
-                            <span className="text-xs text-zinc-400">
-                                {activeMembers} / {(chain.members || []).length} Active
-                            </span>
-                        </div>
-                        
-                        {chain.status === 'Burst' && (
-                            <div className="text-[10px] text-red-500 font-bold uppercase tracking-tighter animate-pulse">
-                                Burst
-                            </div>
-                        )}
+                    <div>
+                        <p className="text-[11px] font-medium text-[var(--muted)]">Total chain time</p>
+                        <p className="mt-0.5 font-mono text-2xl font-semibold tracking-tight tabular-nums text-[var(--foreground)]">
+                            {formatTime(chain.totalTime)}
+                        </p>
                     </div>
                 </div>
 
-                <style jsx global>{`
-                    @keyframes shake {
-                        0%, 100% { transform: translateX(0); }
-                        25% { transform: translateX(-1px); }
-                        75% { transform: translateX(1px); }
-                    }
-                    .shake-subtle {
-                        animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) infinite;
-                        animation-play-state: paused;
-                    }
-                    .group:hover .shake-subtle {
-                        animation-play-state: running;
-                    }
-                `}</style>
+                <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-3.5">
+                    <div className="flex items-center gap-2.5">
+                        <div className="flex -space-x-2">
+                            {(chain.members || []).slice(0, 3).map((member, i) => (
+                                <div
+                                    key={i}
+                                    className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--surface)] bg-[var(--surface-2)] text-[10px] font-semibold text-[var(--foreground)]"
+                                >
+                                    {member.image ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img src={member.image} alt="" className="h-full w-full object-cover" />
+                                    ) : (
+                                        (member.name || '?')[0]
+                                    )}
+                                </div>
+                            ))}
+                            {(chain.members || []).length > 3 && (
+                                <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--surface)] bg-[var(--surface-2)] text-[10px] font-medium text-[var(--secondary)]">
+                                    +{(chain.members || []).length - 3}
+                                </div>
+                            )}
+                        </div>
+                        <span className="text-xs text-[var(--muted)] tabular-nums">
+                            {activeMembers}/{(chain.members || []).length} active
+                        </span>
+                    </div>
+                    <span className="text-xs font-medium text-[var(--muted)] transition-colors group-hover:text-[var(--foreground)]">
+                        Open →
+                    </span>
+                </div>
             </motion.div>
         </Link>
     );

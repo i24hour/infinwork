@@ -315,49 +315,49 @@ const ITimeLiveStats = memo(function ITimeLiveStats({
 
     return (
         <>
-            <div className="grid grid-cols-2 gap-4 mb-3 md:grid-cols-4 md:gap-6">
-                <div className={`rounded-2xl border p-4 md:p-6 ${isLightTheme ? 'bg-black/5 border-black/10' : 'bg-black border-white/10'}`}>
-                    <div className={`mb-2 text-[10px] font-bold uppercase tracking-widest ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>Focus today</div>
-                    <div className={`text-2xl font-bold md:text-3xl ${isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
+            <div className="grid grid-cols-2 gap-3 mb-3 md:grid-cols-4">
+                <div className="app-card px-4 py-3.5">
+                    <div className="text-xs font-medium text-[var(--muted)]">Focus today</div>
+                    <div className="mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums text-[var(--foreground)]">
                         {tasksReady ? formatCompactDuration(todayStats.focusSeconds) : '—'}
                     </div>
                 </div>
 
-                <div className={`rounded-2xl border p-4 md:p-6 ${isLightTheme ? 'bg-black/5 border-black/10' : 'bg-black border-white/10'}`}>
-                    <div className={`mb-2 text-[10px] font-bold uppercase tracking-widest ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>Done today</div>
-                    <div className={`text-2xl font-bold md:text-3xl ${isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
+                <div className="app-card px-4 py-3.5">
+                    <div className="text-xs font-medium text-[var(--muted)]">Done today</div>
+                    <div className="mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums text-[var(--foreground)]">
                         {tasksReady ? todayStats.doneToday : '—'}
                     </div>
                 </div>
 
-                <div className={`rounded-2xl border p-4 md:p-6 ${isLightTheme ? 'bg-black/5 border-black/10' : 'bg-black border-white/10'}`}>
-                    <div className={`mb-2 text-[10px] font-bold uppercase tracking-widest ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>Live score</div>
-                    <div className={`font-mono text-2xl font-bold md:text-3xl ${liveScoreColorClass}`}>
+                <div className="app-card px-4 py-3.5">
+                    <div className="text-xs font-medium text-[var(--muted)]">Live score</div>
+                    <div className={`mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums ${liveScoreColorClass}`}>
                         {scoreReady && liveScore !== null ? liveScore.toFixed(2) : '—'}
                     </div>
                     {scoreReady && todayStats.scoreDelta !== null && (
-                        <div className={`mt-1 text-xs font-semibold ${todayStats.scoreDelta >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        <div className={`mt-0.5 text-[11px] font-medium tabular-nums ${todayStats.scoreDelta >= 0 ? 'text-[var(--accent-strong)]' : 'text-[var(--danger)]'}`}>
                             {todayStats.scoreDelta >= 0 ? '+' : ''}{todayStats.scoreDelta.toFixed(2)} today
                         </div>
                     )}
                 </div>
 
-                <div className={`rounded-2xl border p-4 md:p-6 ${isLightTheme ? 'bg-black/5 border-black/10' : 'bg-black border-white/10'}`}>
-                    <div className={`mb-2 text-[10px] font-bold uppercase tracking-widest ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>Streak</div>
-                    <div className={`text-2xl font-bold md:text-3xl ${isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
-                        {todayStats.streak} <span className="text-sm font-normal text-zinc-500">days</span>
+                <div className="app-card px-4 py-3.5">
+                    <div className="text-xs font-medium text-[var(--muted)]">Streak</div>
+                    <div className="mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums text-[var(--foreground)]">
+                        {todayStats.streak} <span className="font-sans text-xs font-normal text-[var(--muted)]">days</span>
                     </div>
                 </div>
             </div>
 
-            <div className={`mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                <span>{totalCount} total tasks</span>
-                <span className="text-zinc-700">·</span>
-                <span>{activeTasks} running</span>
-                <span className="text-zinc-700">·</span>
+            <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted)] tabular-nums">
+                <span>{totalCount} total</span>
+                <span className="text-[var(--border-strong)]">·</span>
+                <span className={activeTasks > 0 ? 'font-medium text-[var(--accent-strong)]' : ''}>{activeTasks} running</span>
+                <span className="text-[var(--border-strong)]">·</span>
                 <span>{completedCount} completed</span>
-                <span className="text-zinc-700">·</span>
-                <span>{todayStats.focusSeconds > 0 ? 'Timer running' : 'No focus logged yet'}</span>
+                <span className="text-[var(--border-strong)]">·</span>
+                <span>{todayStats.focusSeconds > 0 ? 'Active today' : 'No focus logged yet'}</span>
             </div>
         </>
     );
@@ -1131,19 +1131,24 @@ export default function ITimePage() {
     }, [completedTasksTotalPages]);
 
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-black">
+        <div className="app-page">
             <Sidebar />
 
-            <main className="flex-1 p-4 md:p-8 pt-20 md:pt-8 w-full">
-                <div className="mb-8">
-                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 md:gap-4">
-                        <div className="order-2 md:order-1">
-                            <h1 className="text-3xl font-bold text-white mb-2">
-                                iTime Tracker
+            <main className="w-full flex-1 px-4 pb-16 pt-20 md:px-8 md:pt-8">
+                <div className="mx-auto max-w-6xl">
+                <div className="mb-6">
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                        <div>
+                            <p className="app-kicker mb-1.5">Focus Timer</p>
+                            <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)] md:text-3xl">
+                                iTime
                             </h1>
-                            <p className="text-gray-400">
-                                Track your tasks and manage your time effectively
+                            <p className="mt-1 text-sm text-[var(--secondary)]">
+                                Track tasks, run focus blocks, and build your live score.
                             </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
                             {session ? (
                                 <button
                                     type="button"
@@ -1151,10 +1156,10 @@ export default function ITimePage() {
                                         ? tasks.every((task) => task.isPublic === false)
                                         : tasksHiddenPreference))}
                                     disabled={tasksVisibilityBusy}
-                                    className="mt-4 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-white hover:bg-white/10 disabled:opacity-50"
+                                    className="app-btn-secondary"
                                 >
                                     {tasksVisibilityBusy
-                                        ? 'Working...'
+                                        ? 'Working…'
                                         : (tasks.length > 0
                                             ? tasks.every((task) => task.isPublic === false)
                                             : tasksHiddenPreference)
@@ -1162,40 +1167,35 @@ export default function ITimePage() {
                                             : 'Hide all tasks'}
                                 </button>
                             ) : null}
-                        </div>
 
-                        <div className="order-1 md:order-2 self-start md:self-auto w-full md:w-auto flex justify-end md:block">
-
-                            {/* User Info / Sign In Button */}
                             {status === 'loading' ? (
-                                <div className="animate-pulse bg-black h-10 w-32 rounded-lg"></div>
+                                <div className="h-9 w-24 animate-pulse rounded-lg bg-[var(--surface-2)]" />
                             ) : session ? (
-                                <div className="flex items-center gap-3">
-                                    <div className="text-right">
-                                        <div className="text-sm font-medium text-white">{userProfile.username || session.user?.name || 'User'}</div>
-                                    </div>
+                                <div className="flex items-center gap-2.5">
                                     {session.user?.image && (
+                                        // eslint-disable-next-line @next/next/no-img-element
                                         <img
                                             src={session.user.image}
-                                            alt="Profile"
-                                            className="rounded-full border-2 border-white/10 w-10 h-10 object-cover"
+                                            alt=""
+                                            className="h-8 w-8 rounded-full border border-[var(--border)] object-cover"
                                         />
                                     )}
-                                    <LiquidButton
+                                    <button
+                                        type="button"
                                         onClick={() => { clearAllCache(); signOut(); }}
-                                        className="px-4 py-2 text-sm text-zinc-400 hover:text-white transition-colors"
-                                        variant="ghost"
+                                        className="app-btn-secondary"
                                     >
-                                        Sign Out
-                                    </LiquidButton>
+                                        Sign out
+                                    </button>
                                 </div>
                             ) : (
-                                <LiquidButton
+                                <button
+                                    type="button"
                                     onClick={() => setShowSignInModal(true)}
-                                    className="px-6 py-2 text-sm font-bold"
+                                    className="app-btn-primary"
                                 >
-                                    Sign In
-                                </LiquidButton>
+                                    Sign in
+                                </button>
                             )}
                         </div>
                     </div>
@@ -1217,7 +1217,7 @@ export default function ITimePage() {
                 />
 
                 {/* Performance Chart */}
-                <div className="mb-8 w-full max-w-none">
+                <div className="mb-6 w-full max-w-none">
                     {scoreReady ? (
                         <PerformanceChart
                             tasks={tasks}
@@ -1228,24 +1228,28 @@ export default function ITimePage() {
                             chainPointsHistory={chainPointsHistory}
                         />
                     ) : (
-                        <div className={`h-[500px] rounded-2xl border p-6 ${isLightTheme ? 'bg-black/5 border-black/10' : 'bg-black border-white/10'}`}>
-                            <div className={`h-full w-full rounded-xl animate-pulse ${isLightTheme ? 'bg-black/5' : 'bg-white/5'}`} />
+                        <div className="app-card flex h-[320px] items-center justify-center p-5">
+                            <div className="flex h-full w-full items-center justify-center rounded-lg bg-[var(--surface-2)]/70">
+                                <span className="text-xs font-medium text-[var(--muted)]">
+                                    Loading performance chart…
+                                </span>
+                            </div>
                         </div>
                     )}
-                    <div className={`mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--muted)]">
                         <span>Score = task score + GitHub + chain − idle penalty</span>
-                        <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> positive day</span>
-                        <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-red-500" /> negative day</span>
+                        <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" /> positive day</span>
+                        <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[var(--danger)]" /> negative day</span>
                     </div>
                 </div>
 
                 {saveError && (
-                    <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                    <div className="mb-5 flex items-start justify-between gap-4 rounded-lg border border-red-500/30 bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]">
                         <span>{saveError}</span>
                         <button
                             type="button"
                             onClick={() => setSaveError(null)}
-                            className="shrink-0 text-red-400 hover:text-red-200"
+                            className="shrink-0 font-medium hover:underline"
                             aria-label="Dismiss error"
                         >
                             Dismiss
@@ -1254,80 +1258,85 @@ export default function ITimePage() {
                 )}
 
                 {status === 'unauthenticated' && (
-                    <div className="mb-6 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-                        Guest mode: tasks are stored in this browser only. Sign in to sync them across devices.
+                    <div className="mb-5 rounded-lg border border-amber-500/25 bg-[var(--warning-soft)] px-4 py-3 text-xs text-[var(--warning)]">
+                        Guest mode: tasks are stored in this browser only. Sign in to sync across devices.
                     </div>
                 )}
 
                 {/* Add Task Form */}
-                <div className="bg-black  rounded-2xl border border-white/10 p-6 mb-8">
-                    <h2 className="text-lg font-semibold text-white mb-4">Add New Task</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div className="app-card mb-6 p-5">
+                    <h2 className="mb-3.5 text-sm font-semibold text-[var(--foreground)]">Add new task</h2>
+                    <div className="mb-3.5 grid grid-cols-1 gap-3 md:grid-cols-2">
                         <input
                             type="text"
-                            placeholder="Task title..."
+                            placeholder="Task title…"
                             value={newTitle}
                             onChange={(e) => setNewTitle(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleAddTask()}
-                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all"
+                            className="app-input"
                         />
                         <input
                             type="text"
-                            placeholder="Description..."
+                            placeholder="Description (optional)…"
                             value={newDescription}
                             onChange={(e) => setNewDescription(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleAddTask()}
-                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all"
+                            className="app-input"
                         />
                     </div>
-                    <LiquidButton
-                        onClick={handleAddTask}
-                        className="w-full md:w-auto px-6 py-3 text-sm font-bold text-white content-center"
-                    >
-                        + Add Task
-                    </LiquidButton>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <button
+                            type="button"
+                            onClick={handleAddTask}
+                            className="app-btn-primary w-full sm:w-auto"
+                        >
+                            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 5v14m-7-7h14" />
+                            </svg>
+                            Add task
+                        </button>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                            Quick start
-                        </span>
-                        {[25, 50, 90].map((minutes) => (
-                            <button
-                                key={minutes}
-                                type="button"
-                                onClick={() => handleQuickStart(minutes)}
-                                className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white"
-                                aria-label={`Start a ${minutes}-minute focus task`}
-                            >
-                                +{minutes}m
-                            </button>
-                        ))}
-                        <span className="text-xs text-zinc-600">
-                            {newTitle.trim() ? `Uses “${newTitle.trim()}”` : 'Creates a timed focus task'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="mr-1 text-[11px] font-medium text-[var(--muted)]">
+                                Quick start:
+                            </span>
+                            {[25, 50, 90].map((minutes) => (
+                                <button
+                                    key={minutes}
+                                    type="button"
+                                    onClick={() => handleQuickStart(minutes)}
+                                    className="cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--foreground)]"
+                                    aria-label={`Start a ${minutes}-minute focus task`}
+                                >
+                                    {minutes}m
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
 
                 {/* Pending Tasks */}
-                <div className="bg-black  rounded-2xl border border-white/10 p-6 mb-8">
-                    <h2 className="text-lg font-semibold text-white mb-4">Active Tasks</h2>
+                <div className="app-card mb-6 p-5">
+                    <div className="mb-4 flex items-center justify-between">
+                        <h2 className="text-sm font-semibold text-[var(--foreground)]">Active tasks</h2>
+                        <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--secondary)] tabular-nums">
+                            {pendingTasks.length}
+                        </span>
+                    </div>
 
                     {!tasksReady ? (
-                        <div className="text-center py-12">
-                            <div className="text-zinc-500 text-sm">Loading tasks...</div>
-                        </div>
+                        <div className="py-12 text-center text-xs text-[var(--muted)]">Loading tasks…</div>
                     ) : pendingTasks.length === 0 ? (
-                        <div className="text-center py-12">
-                            <div className="text-6xl mb-4">⏱️</div>
-                            <div className="text-zinc-400 text-lg mb-2">No active tasks</div>
-                            <div className="text-zinc-600 text-sm">Add your first task above to get started</div>
+                        <div className="rounded-lg border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
+                            <p className="text-sm font-medium text-[var(--foreground)]">No active tasks</p>
+                            <p className="mt-1 text-xs text-[var(--muted)]">Add your first task above or use a quick-start focus timer.</p>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                             {pendingTasks.map((task) => (
                                 <div
                                     key={task.id}
-                                    className="bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg p-4 space-y-3 transition-all group cursor-pointer"
+                                    className="group cursor-pointer space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)]/60"
                                     onClick={() => setSelectedTask(task)}
                                 >
                                     <div className="flex items-start justify-between gap-2">
@@ -1588,6 +1597,7 @@ export default function ITimePage() {
                         </div>
                     </div>
                 )}
+                </div>
             </main>
 
             {/* Task Detail Modal - Full Screen */}

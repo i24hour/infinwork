@@ -311,90 +311,93 @@ export default function RankPoliticianPage() {
         currentPage * PAGE_SIZE
     );
 
-    const muted = isLightTheme ? 'text-zinc-700' : 'text-zinc-400';
-    const heading = isLightTheme ? 'text-zinc-900' : 'text-white';
-    const panel = 'bg-black border border-white/10 rounded-2xl';
+    const muted = 'text-[var(--secondary)]';
+    const heading = 'text-[var(--foreground)]';
+    const panel = 'app-card';
 
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-black">
+        <div className="app-page">
             <Sidebar />
-            <main className="flex-1 p-4 md:p-8 pt-20 md:pt-8 w-full">
-                <div className="space-y-8">
-                    <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 max-w-4xl">
-                        <div className="space-y-3 max-w-2xl">
-                            <h1 className={`text-3xl font-bold tracking-tight ${heading}`}>
+            <main className="w-full flex-1 px-4 pb-20 pt-20 md:px-8 md:pt-8">
+                <div className="mx-auto max-w-6xl space-y-6">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                        <div className="max-w-2xl space-y-1.5">
+                            <p className="app-kicker">Explore</p>
+                            <h1 className={`text-2xl font-semibold tracking-tight md:text-3xl ${heading}`}>
                                 Rank Politician
                             </h1>
-                            <p className={muted}>
+                            <p className={`text-sm leading-relaxed ${muted}`}>
                                 Union Cabinet and state/UT council ministers, ranked by how focused
                                 their public posts are on assigned portfolios over the last{' '}
-                                {RANK_POLITICIAN_SCORE_WINDOW_DAYS} days. Ministers without a public
-                                X account are listed but unranked.
+                                {RANK_POLITICIAN_SCORE_WINDOW_DAYS} days.
                             </p>
                         </div>
                         <div className="flex flex-wrap gap-2">
                             {authStatus === 'authenticated' && !isAdmin && !hasAdmin && (
-                                <LiquidButton
-                                    className="text-white"
+                                <button
+                                    type="button"
+                                    className="app-btn-primary"
                                     disabled={actionLoading !== null}
                                     onClick={() => runAdminAction('claim')}
                                 >
                                     {actionLoading === 'claim' ? 'Claiming…' : 'Claim first admin'}
-                                </LiquidButton>
+                                </button>
                             )}
                             {isAdmin && (
                                 <>
-                                    <LiquidButton
-                                        className="text-white"
+                                    <button
+                                        type="button"
+                                        className="app-btn-secondary"
                                         disabled={actionLoading !== null}
                                         onClick={() => runAdminAction('seed')}
                                     >
                                         {actionLoading === 'seed' ? 'Seeding…' : 'Seed list'}
-                                    </LiquidButton>
-                                    <LiquidButton
-                                        className="text-white"
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="app-btn-primary"
                                         disabled={actionLoading !== null}
                                         onClick={() => runAdminAction('scrape')}
                                     >
                                         {actionLoading === 'scrape' ? 'Scraping…' : 'Scrape batch'}
-                                    </LiquidButton>
+                                    </button>
                                 </>
                             )}
                         </div>
                     </div>
 
                     {actionMessage && (
-                        <div className={`${panel} px-4 py-3 max-w-4xl text-sm text-zinc-300`}>
+                        <div className={`${panel} px-4 py-3 text-sm text-[var(--secondary)]`}>
                             {actionMessage}
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl">
-                        <div className={`${panel} p-5`}>
-                            <h3 className={`text-sm font-medium mb-2 ${muted}`}>Active</h3>
-                            <p className={`text-3xl font-semibold ${heading}`}>
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        <div className={`${panel} px-4 py-3.5`}>
+                            <h3 className="text-xs font-medium text-[var(--muted)]">Active</h3>
+                            <p className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${heading}`}>
                                 {meta?.totalActive ?? politicians.length}
                             </p>
-                            <p className={`text-xs mt-1 ${muted}`}>
+                            <p className="mt-0.5 text-[11px] text-[var(--muted)]">
                                 {meta?.unionActive ?? 0} Union · {meta?.stateActive ?? 0} State
                             </p>
                         </div>
-                        <div className={`${panel} p-5`}>
-                            <h3 className={`text-sm font-medium mb-2 ${muted}`}>With posts</h3>
-                            <p className={`text-3xl font-semibold ${heading}`}>{meta?.withPosts ?? 0}</p>
-                            <p className={`text-xs mt-1 ${muted}`}>
+                        <div className={`${panel} px-4 py-3.5`}>
+                            <h3 className="text-xs font-medium text-[var(--muted)]">With posts</h3>
+                            <p className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${heading}`}>{meta?.withPosts ?? 0}</p>
+                            <p className="mt-0.5 text-[11px] text-[var(--muted)]">
                                 {meta?.withXHandle ?? 0} have X accounts
                             </p>
                         </div>
-                        <div className={`${panel} p-5`}>
-                            <h3 className={`text-sm font-medium mb-2 ${muted}`}>Avg on-portfolio</h3>
-                            <p className={`text-3xl font-semibold ${heading}`}>
+                        <div className={`${panel} px-4 py-3.5`}>
+                            <h3 className="text-xs font-medium text-[var(--muted)]">Avg on-portfolio</h3>
+                            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--accent-strong)]">
                                 {(meta?.avgOnPortfolioPct ?? 0).toFixed(1)}%
                             </p>
                         </div>
-                        <div className={`${panel} p-5`}>
-                            <h3 className={`text-sm font-medium mb-2 ${muted}`}>Scrape health</h3>
-                            <p className={`text-sm font-medium ${heading}`}>
+                        <div className={`${panel} px-4 py-3.5`}>
+                            <h3 className="text-xs font-medium text-[var(--muted)]">Scrape health</h3>
+                            <p className={`mt-1.5 text-xs font-medium leading-relaxed tabular-nums ${heading}`}>
                                 {meta?.scrapeSuccess ?? 0} ok · {meta?.scrapePartial ?? 0} partial ·{' '}
                                 {meta?.scrapeError ?? 0} fail · {meta?.scrapeUnavailable ?? 0} no X ·{' '}
                                 {meta?.neverScraped ?? 0} pending
@@ -402,18 +405,18 @@ export default function RankPoliticianPage() {
                         </div>
                     </div>
 
-                    <div className="flex flex-col gap-3 max-w-4xl">
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+                    <div className="flex flex-col gap-3">
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
                             <input
                                 value={searchInput}
                                 onChange={(e) => setSearchInput(e.target.value)}
-                                placeholder="Search name, portfolio, office, state..."
-                                className="flex-1 min-w-[220px] rounded-xl bg-black border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
+                                placeholder="Search name, portfolio, office, state…"
+                                className="app-input flex-1 min-w-[220px]"
                             />
                             <select
                                 value={level}
                                 onChange={(e) => setLevel(e.target.value as LevelFilter)}
-                                className="rounded-xl bg-black border border-white/10 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white/30"
+                                className="app-input sm:w-auto"
                             >
                                 <option value="all">All levels</option>
                                 <option value="union">Union Cabinet</option>

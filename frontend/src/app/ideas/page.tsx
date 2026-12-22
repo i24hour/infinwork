@@ -40,8 +40,6 @@ export default function IdeasPage() {
 
     useEffect(() => {
         if (status === 'loading') return;
-        // Drop cached private ideas whenever the account changes or the user
-        // signs out. The API returns only public ideas for guests.
         setIdeas([]);
         fetchIdeas();
     }, [status, session?.user?.email]);
@@ -162,40 +160,52 @@ export default function IdeasPage() {
     const privateCount = ideas.filter(i => !i.isPublic && i.isOwner).length;
 
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-black">
+        <div className="app-page">
             <Sidebar />
-            <main className="flex-1 p-4 md:p-8 pt-20 md:pt-8 w-full">
-                <div className="space-y-8 max-w-4xl">
-
+            <main className="w-full flex-1 px-4 pb-16 pt-20 md:px-8 md:pt-8">
+                <div className="mx-auto max-w-5xl space-y-6">
                     {/* Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div>
-                            <h1 className="text-3xl font-bold tracking-tight text-white mb-2">Ideas</h1>
-                            <p className="text-zinc-400">Capture, share, and track your ideas.</p>
+                            <p className="app-kicker mb-1.5">Notebook</p>
+                            <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)] md:text-3xl">
+                                Ideas
+                            </h1>
+                            <p className="mt-1 text-sm text-[var(--secondary)]">
+                                Capture, share, and discuss ideas with the workspace.
+                            </p>
                         </div>
                         {session && (
                             <button
+                                type="button"
                                 onClick={() => setFormOpen(prev => !prev)}
-                                className="self-start sm:self-auto px-6 py-2 rounded-full font-bold text-[15px] bg-white text-black hover:opacity-90 transition-opacity shadow-md"
+                                className={formOpen ? 'app-btn-secondary self-start sm:self-auto' : 'app-btn-primary self-start sm:self-auto'}
                             >
-                                {formOpen ? '✕ Cancel' : '+ New Idea'}
+                                {formOpen ? 'Cancel' : (
+                                    <>
+                                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 5v14m-7-7h14" />
+                                        </svg>
+                                        New idea
+                                    </>
+                                )}
                             </button>
                         )}
                     </div>
 
                     {/* Stats Row */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <div className="bg-black border border-white/10 rounded-2xl p-5">
-                            <p className="text-sm text-zinc-400 mb-1">Total Ideas</p>
-                            <p className="text-3xl font-bold text-white">{ideas.length}</p>
+                    <div className="grid grid-cols-3 gap-3">
+                        <div className="app-card px-4 py-3.5">
+                            <p className="text-xs font-medium text-[var(--muted)]">Total</p>
+                            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--foreground)]">{ideas.length}</p>
                         </div>
-                        <div className="bg-black border border-white/10 rounded-2xl p-5">
-                            <p className="text-sm text-zinc-400 mb-1">Public</p>
-                            <p className="text-3xl font-bold text-[#4CAF50]">{publicCount}</p>
+                        <div className="app-card px-4 py-3.5">
+                            <p className="text-xs font-medium text-[var(--muted)]">Public</p>
+                            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--accent-strong)]">{publicCount}</p>
                         </div>
-                        <div className="bg-black border border-white/10 rounded-2xl p-5">
-                            <p className="text-sm text-zinc-400 mb-1">My Private</p>
-                            <p className="text-3xl font-bold text-zinc-400">{privateCount}</p>
+                        <div className="app-card px-4 py-3.5">
+                            <p className="text-xs font-medium text-[var(--muted)]">Private</p>
+                            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--secondary)]">{privateCount}</p>
                         </div>
                     </div>
 
@@ -206,47 +216,48 @@ export default function IdeasPage() {
                                 initial={{ opacity: 0, height: 0 }}
                                 animate={{ opacity: 1, height: 'auto' }}
                                 exit={{ opacity: 0, height: 0 }}
-                                transition={{ duration: 0.2 }}
+                                transition={{ duration: 0.18 }}
                                 className="overflow-hidden"
                             >
-                                <div className="bg-black border border-white/10 rounded-2xl p-6 flex flex-col gap-4">
-                                    <h2 className="text-lg font-semibold text-white">New Idea</h2>
+                                <div className="app-card flex flex-col gap-3 p-5">
+                                    <h2 className="text-sm font-semibold text-[var(--foreground)]">New idea</h2>
                                     <input
                                         ref={titleRef}
                                         type="text"
                                         value={title}
                                         onChange={e => setTitle(e.target.value)}
                                         onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleSave()}
-                                        placeholder="Idea title..."
+                                        placeholder="Idea title…"
                                         maxLength={100}
-                                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 outline-none focus:border-white/25 transition-colors"
+                                        className="app-input"
                                     />
                                     <textarea
                                         value={details}
                                         onChange={e => setDetails(e.target.value)}
-                                        placeholder="Details, context, links... (optional)"
+                                        placeholder="Details, context, or links (optional)…"
                                         rows={4}
-                                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 outline-none focus:border-white/25 transition-colors resize-none"
+                                        className="app-input resize-none"
                                     />
-                                    <div className="flex items-center justify-between">
-                                        {/* Visibility toggle */}
+                                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                                         <button
+                                            type="button"
                                             onClick={() => setIsPublic(p => !p)}
-                                            className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium border transition-all duration-200 ${
+                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                                                 isPublic
-                                                    ? 'bg-[#4CAF50]/10 border-[#4CAF50]/30 text-[#4CAF50]'
-                                                    : 'bg-white/5 border-white/10 text-zinc-400'
+                                                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                                                    : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--secondary)]'
                                             }`}
                                         >
-                                            <span className={`w-2 h-2 rounded-full ${isPublic ? 'bg-[#4CAF50]' : 'bg-zinc-600'}`} />
+                                            <span className={`h-1.5 w-1.5 rounded-full ${isPublic ? 'bg-[var(--accent)]' : 'bg-[var(--muted)]'}`} />
                                             {isPublic ? 'Public' : 'Private'}
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={handleSave}
                                             disabled={!title.trim() || saving}
-                                            className="px-6 py-2 rounded-full font-bold text-[15px] bg-white text-black hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+                                            className="app-btn-primary"
                                         >
-                                            {saving ? 'Saving...' : 'Save Idea'}
+                                            {saving ? 'Saving…' : 'Save idea'}
                                         </button>
                                     </div>
                                 </div>
@@ -256,46 +267,55 @@ export default function IdeasPage() {
 
                     {/* Filter Tabs */}
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex gap-2">
+                        <div className="app-tab-group w-fit">
                             {(['all', 'mine', 'public'] as const).map(f => (
                                 <button
                                     key={f}
+                                    type="button"
                                     onClick={() => setFilter(f)}
-                                    className={`px-4 py-2 rounded-full text-sm font-medium border transition-all ${
-                                        filter === f
-                                            ? 'bg-white text-black border-white'
-                                            : 'bg-transparent text-zinc-400 border-white/10 hover:border-white/25 hover:text-white'
-                                    }`}
+                                    className={`app-tab ${filter === f ? 'app-tab-active' : ''}`}
                                 >
-                                    {f === 'all' ? 'All' : f === 'mine' ? 'My Ideas' : 'Public'}
+                                    {f === 'all' ? 'All' : f === 'mine' ? 'My ideas' : 'Public'}
                                 </button>
                             ))}
                         </div>
-                        <input
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Search ideas..."
-                            className="app-input max-w-xs py-2 text-sm"
-                            aria-label="Search ideas"
-                        />
+                        <div className="relative w-full sm:max-w-xs">
+                            <svg
+                                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" />
+                            </svg>
+                            <input
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                placeholder="Search ideas…"
+                                className="app-input pl-9 py-1.5 text-[13px]"
+                                aria-label="Search ideas"
+                            />
+                        </div>
                     </div>
 
                     {/* Ideas List */}
                     {loading ? (
-                        <div className="flex justify-center py-20">
-                            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-white/40" />
+                        <div className="space-y-3">
+                            {[1, 2, 3].map(i => (
+                                <div key={i} className="app-card h-28 animate-pulse" />
+                            ))}
                         </div>
                     ) : filteredIdeas.length === 0 ? (
-                        <div className="text-center py-20 bg-black border border-white/10 rounded-2xl">
-                            <div className="text-5xl mb-4">💡</div>
-                            <p className="text-zinc-400 text-lg mb-1">
+                        <div className="app-card px-6 py-16 text-center">
+                            <p className="text-sm font-medium text-[var(--foreground)]">
                                 {search.trim() ? 'No ideas match your search' : 'No ideas yet'}
                             </p>
-                            <p className="text-zinc-600 text-sm">
+                            <p className="mt-1 text-xs text-[var(--muted)]">
                                 {search.trim()
-                                    ? 'Try a different word or clear the search.'
+                                    ? 'Try a different keyword or clear the search.'
                                     : session
-                                        ? 'Hit "+ New Idea" to add your first one.'
+                                        ? 'Click "New idea" to capture your first one.'
                                         : 'Sign in to add ideas.'}
                             </p>
                         </div>
@@ -307,73 +327,75 @@ export default function IdeasPage() {
                                     return (
                                         <motion.div
                                             key={idea._id}
-                                            initial={{ opacity: 0, y: -8 }}
+                                            initial={{ opacity: 0, y: -6 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            exit={{ opacity: 0, x: -12 }}
-                                            transition={{ duration: 0.15 }}
-                                            className="group bg-black border border-white/10 hover:border-white/20 rounded-2xl p-5 transition-all cursor-pointer"
+                                            exit={{ opacity: 0, x: -10 }}
+                                            transition={{ duration: 0.14 }}
+                                            className="app-card app-card-interactive group cursor-pointer p-5"
                                             onClick={() => router.push(`/ideas/${idea._id}`)}
                                         >
                                             <div className="flex items-start justify-between gap-4">
-                                                <div className="flex-1 min-w-0">
-                                                    <p className="text-base font-semibold text-white leading-snug mb-1 break-words">
+                                                <div className="min-w-0 flex-1">
+                                                    <h3 className="break-words text-[15px] font-semibold leading-snug text-[var(--foreground)] group-hover:text-[var(--accent-strong)] transition-colors">
                                                         {idea.title}
-                                                    </p>
+                                                    </h3>
                                                     {idea.details && (
-                                                        <p className="text-[15px] font-medium text-white leading-relaxed break-words">
+                                                        <p className="mt-1.5 line-clamp-3 break-words text-[13.5px] leading-relaxed text-[var(--secondary)]">
                                                             {idea.details}
                                                         </p>
                                                     )}
                                                 </div>
 
-                                                {/* Right side: badge + actions */}
-                                                <div className="flex flex-col items-end gap-2 shrink-0">
-                                                    {/* Visibility badge — clickable for owner */}
+                                                <div className="flex shrink-0 items-center gap-2">
                                                     <button
+                                                        type="button"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             if (isOwner) handleToggleVisibility(idea);
                                                         }}
                                                         disabled={!isOwner || togglingId === idea._id}
                                                         title={isOwner ? `Click to make ${idea.isPublic ? 'private' : 'public'}` : undefined}
-                                                        className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all duration-200 ${
+                                                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                                                             idea.isPublic
-                                                                ? 'bg-[#4CAF50]/10 border-[#4CAF50]/30 text-[#4CAF50]'
-                                                                : 'bg-white/5 border-white/10 text-zinc-400'
-                                                        } ${isOwner ? 'cursor-pointer hover:opacity-75' : 'cursor-default'} ${togglingId === idea._id ? 'opacity-40' : ''}`}
+                                                                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                                                                : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]'
+                                                        } ${isOwner ? 'cursor-pointer hover:opacity-80' : 'cursor-default'} ${togglingId === idea._id ? 'opacity-40' : ''}`}
                                                     >
-                                                        <span className={`w-1.5 h-1.5 rounded-full ${idea.isPublic ? 'bg-[#4CAF50]' : 'bg-zinc-500'}`} />
+                                                        <span className={`h-1.5 w-1.5 rounded-full ${idea.isPublic ? 'bg-[var(--accent)]' : 'bg-[var(--muted)]'}`} />
                                                         {idea.isPublic ? 'Public' : 'Private'}
                                                     </button>
+                                                </div>
+                                            </div>
 
+                                            <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-medium text-[var(--secondary)]">
+                                                        {idea.username || 'Anonymous'}
+                                                    </span>
+                                                    <span className="text-[var(--border-strong)]">·</span>
+                                                    <span>
+                                                        {new Date(idea.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-3">
                                                     {isOwner && (
                                                         <button
+                                                            type="button"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
                                                                 handleDelete(idea._id);
                                                             }}
-                                                            className="text-xs text-zinc-700 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                                                            className="cursor-pointer text-xs text-[var(--muted)] opacity-0 transition-all hover:text-[var(--danger)] group-hover:opacity-100"
                                                         >
                                                             Delete
                                                         </button>
                                                     )}
-                                                </div>
-                                            </div>
-
-                                            {/* Footer */}
-                                            <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/[0.06]">
-                                                <div className="flex items-center gap-3">
-                                                    <span className="text-xs text-zinc-700">
-                                                        {idea.username || 'Anonymous'}
+                                                    <span className="inline-flex items-center gap-1.5 text-[var(--muted)] transition-colors group-hover:text-[var(--foreground)]">
+                                                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                            <path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z" />
+                                                        </svg>
+                                                        Discuss
                                                     </span>
-                                                    <span className="text-zinc-800">·</span>
-                                                    <span className="text-xs text-zinc-700">
-                                                        {new Date(idea.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                                                    </span>
-                                                </div>
-                                                <div className="flex items-center gap-1.5 text-zinc-600 group-hover:text-zinc-400 transition-colors">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg>
-                                                    <span className="text-[11px] font-medium">Discuss</span>
                                                 </div>
                                             </div>
                                         </motion.div>

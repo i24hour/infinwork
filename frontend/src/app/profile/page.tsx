@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession, signIn } from 'next-auth/react';
 import { Sidebar } from '@/components/Sidebar';
 import { PortfolioView } from '@/components/profile/PortfolioView';
-import { LiquidButton } from '@/components/ui/liquid-glass-button';
 import { useToast } from '@/components/ui/toast';
 import type { PublicProfile } from '@/types/profile';
 import type { GithubContributionCalendar } from '@/types/github-contributions';
@@ -137,10 +136,10 @@ export default function ProfileEditorPage() {
 
     if ((status === 'loading' && !profile) || loading) {
         return (
-            <div className="flex min-h-screen bg-black">
+            <div className="app-page">
                 <Sidebar />
                 <main className="flex flex-1 items-center justify-center pt-20 md:pt-0">
-                    <div className="folio-spinner h-8 w-8 animate-spin rounded-full border-2" />
+                    <div className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent)]" />
                 </main>
             </div>
         );
@@ -148,16 +147,25 @@ export default function ProfileEditorPage() {
 
     if (!session) {
         return (
-            <div className="flex min-h-screen flex-col bg-black md:flex-row">
+            <div className="app-page">
                 <Sidebar />
                 <main className="flex flex-1 flex-col items-center justify-center px-6 pt-20 text-center md:pt-8">
-                    <h1 className="text-3xl font-bold text-white">Your builder portfolio</h1>
-                    <p className="mt-3 max-w-md text-zinc-400">
-                        Sign in to build your profile — projects, site links, GitHub repos, and tech stack.
-                    </p>
-                    <LiquidButton onClick={() => signIn('google')} className="mt-8 px-8 py-3 text-white">
-                        Sign In to Continue
-                    </LiquidButton>
+                    <div className="app-card w-full max-w-md p-8">
+                        <p className="app-kicker mb-2">Portfolio</p>
+                        <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
+                            Your builder portfolio
+                        </h1>
+                        <p className="mt-2.5 text-sm leading-relaxed text-[var(--secondary)]">
+                            Sign in to build your profile — projects, site links, GitHub repos, and tech stack.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => signIn('google')}
+                            className="app-btn-primary mt-6 w-full py-2.5"
+                        >
+                            Sign in to continue
+                        </button>
+                    </div>
                 </main>
             </div>
         );

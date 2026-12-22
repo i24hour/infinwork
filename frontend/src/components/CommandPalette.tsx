@@ -14,18 +14,18 @@ interface PaletteItem {
 }
 
 const PAGE_ITEMS: PaletteItem[] = [
-    { id: 'page-workbench', label: 'Workbench', hint: 'Compile work into impact', group: 'Pages', href: '/workbench' },
-    { id: 'page-steps', label: 'Step-by-step', hint: 'Turn work into steps you follow', group: 'Pages', href: '/steps' },
     { id: 'page-workers', label: 'Workers', hint: 'Live leaderboard', group: 'Pages', href: '/workers' },
     { id: 'page-itime', label: 'iTime', hint: 'Track a task', group: 'Pages', href: '/itime' },
     { id: 'page-chain', label: 'Chain', hint: 'Collaborative chains', group: 'Pages', href: '/ichain' },
     { id: 'page-ideas', label: 'Ideas', hint: 'Idea board', group: 'Pages', href: '/ideas' },
     { id: 'page-sf', label: 'SF Tracker', hint: 'Success / failure', group: 'Pages', href: '/sf-tracker' },
+    { id: 'page-steps', label: 'Step-by-step', hint: 'Turn work into steps you follow', group: 'Pages', href: '/steps' },
+    { id: 'page-workbench', label: 'Workbench', hint: 'Compile work into impact', group: 'Pages', href: '/workbench' },
     { id: 'page-rank', label: 'Rank Politician', hint: 'Union + state focus ranking', group: 'Pages', href: '/rank-politician' },
     { id: 'page-profile', label: 'Profile', hint: 'Your portfolio', group: 'Pages', href: '/profile' },
     { id: 'page-settings', label: 'Settings', hint: 'Account and GitHub', group: 'Pages', href: '/settings' },
-    { id: 'page-info', label: 'Rules & formulas', hint: 'How scoring works', group: 'Pages', href: '/info' },
-    { id: 'page-products', label: 'Products', hint: 'infinwork products', group: 'Pages', href: '/products' },
+    { id: 'page-info', label: 'Scoring Rules', hint: 'How scoring works', group: 'Pages', href: '/info' },
+    { id: 'page-products', label: 'Products', hint: 'Infinwork products', group: 'Pages', href: '/products' },
 ];
 
 interface WorkerRow {
@@ -156,19 +156,19 @@ export function CommandPalette() {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                 >
-                    <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={close} />
+                    <div className="absolute inset-0 bg-black/60 backdrop-blur-[3px]" onClick={close} />
                     <motion.div
                         role="dialog"
                         aria-modal="true"
                         aria-label="Command palette"
-                        initial={{ opacity: 0, y: -16, scale: 0.98 }}
+                        initial={{ opacity: 0, y: -12, scale: 0.985 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -16, scale: 0.98 }}
-                        transition={{ duration: 0.16 }}
-                        className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/15 bg-[var(--background)] shadow-2xl"
+                        exit={{ opacity: 0, y: -12, scale: 0.985 }}
+                        transition={{ duration: 0.14 }}
+                        className="relative w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-[var(--shadow-lg)]"
                     >
-                        <div className="flex items-center gap-3 border-b border-white/10 px-4">
-                            <svg className="h-4 w-4 shrink-0 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <div className="flex items-center gap-3 border-b border-[var(--border)] px-4">
+                            <svg className="h-4 w-4 shrink-0 text-[var(--muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" />
                             </svg>
                             <input
@@ -179,16 +179,18 @@ export function CommandPalette() {
                                     setActiveIndex(0);
                                 }}
                                 onKeyDown={onInputKeyDown}
-                                placeholder="Jump to a page, worker or politician..."
-                                className="h-14 w-full bg-transparent text-sm text-white placeholder-zinc-500 outline-none"
+                                placeholder="Jump to a page, worker, or politician..."
+                                className="h-12 w-full bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--muted)] outline-none"
                                 aria-label="Search commands"
                             />
-                            <kbd className="hidden rounded border border-white/15 px-1.5 py-0.5 text-[10px] text-zinc-500 sm:block">esc</kbd>
+                            <kbd className="hidden rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)] sm:block">
+                                esc
+                            </kbd>
                         </div>
 
-                        <div className="max-h-[55vh] overflow-y-auto p-2">
+                        <div className="max-h-[55vh] overflow-y-auto p-1.5">
                             {items.length === 0 ? (
-                                <p className="px-4 py-10 text-center text-sm text-zinc-500">
+                                <p className="px-4 py-10 text-center text-sm text-[var(--muted)]">
                                     Nothing matches “{query}”.
                                 </p>
                             ) : (
@@ -198,7 +200,7 @@ export function CommandPalette() {
                                         return (
                                             <div key={item.id}>
                                                 {showGroup && (
-                                                    <p className="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-widest text-zinc-600">
+                                                    <p className="px-3 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
                                                         {item.group}
                                                     </p>
                                                 )}
@@ -206,20 +208,20 @@ export function CommandPalette() {
                                                     type="button"
                                                     onMouseEnter={() => setActiveIndex(index)}
                                                     onClick={() => select(item)}
-                                                    className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                                                    className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
                                                         activeIndex === index
-                                                            ? 'bg-white/10 text-white'
-                                                            : 'text-zinc-300 hover:bg-white/5'
+                                                            ? 'bg-[var(--surface-2)] text-[var(--foreground)]'
+                                                            : 'text-[var(--secondary)] hover:bg-[var(--surface-2)]/60'
                                                     }`}
                                                 >
                                                     <span className="min-w-0">
-                                                        <span className="block truncate text-sm font-medium">{item.label}</span>
+                                                        <span className="block truncate text-[13px] font-medium">{item.label}</span>
                                                         {item.hint && (
-                                                            <span className="block truncate text-xs text-zinc-500">{item.hint}</span>
+                                                            <span className="block truncate text-xs text-[var(--muted)]">{item.hint}</span>
                                                         )}
                                                     </span>
-                                                    <span className="shrink-0 text-[10px] uppercase tracking-wider text-zinc-600">
-                                                        open
+                                                    <span className={`shrink-0 font-mono text-[10px] ${activeIndex === index ? 'text-[var(--accent-strong)]' : 'text-[var(--muted)]'}`}>
+                                                        ↵
                                                     </span>
                                                 </button>
                                             </div>
@@ -229,9 +231,9 @@ export function CommandPalette() {
                             )}
                         </div>
 
-                        <div className="flex items-center justify-between border-t border-white/10 px-4 py-2 text-[10px] text-zinc-600">
+                        <div className="flex items-center justify-between border-t border-[var(--border)] bg-[var(--background)]/50 px-4 py-2 text-[10.5px] text-[var(--muted)]">
                             <span>↑↓ navigate · ↵ open · esc close</span>
-                            <span>⌘K</span>
+                            <span className="font-mono">⌘K</span>
                         </div>
                     </motion.div>
                 </motion.div>

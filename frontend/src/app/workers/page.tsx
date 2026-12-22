@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Sidebar } from '@/components/Sidebar';
-import { LiquidButton } from '@/components/ui/liquid-glass-button';
 import {
     getScoreAtTime,
     getScoreBreakdownAtTime,
@@ -15,27 +14,10 @@ import {
 import {
     fetchWithCache,
     getCachedData,
-    getInitialIsLightTheme,
     prefetchJson,
 } from '@/lib/client-cache';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-function useIsLightTheme() {
-    const [isLightTheme, setIsLightTheme] = useState<boolean>(() => getInitialIsLightTheme());
-
-    useEffect(() => {
-        const root = document.documentElement;
-        const syncTheme = () => setIsLightTheme(root.getAttribute('data-theme') === 'light');
-
-        syncTheme();
-        const observer = new MutationObserver(syncTheme);
-        observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-        return () => observer.disconnect();
-    }, []);
-
-    return isLightTheme;
-}
 
 interface WorkerStats {
     publicId?: string;
@@ -101,12 +83,10 @@ function buildSparkline(worker: WorkerStats): number[] {
     return points;
 }
 
-function ScoreSparkline({ points }: { points: number[] }) {
+function ScoreSparkline({ points, width = 88, height = 24 }: { points: number[]; width?: number; height?: number }) {
     if (points.length < 2) return null;
 
-    const width = 96;
-    const height = 28;
-    const pad = 3;
+    const pad = 2.5;
     const min = Math.min(...points);
     const max = Math.max(...points);
     const range = max - min || 1;
@@ -122,14 +102,15 @@ function ScoreSparkline({ points }: { points: number[] }) {
     return (
         <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="h-7 w-24 shrink-0 overflow-visible"
+            style={{ width, height }}
+            className="shrink-0 overflow-visible"
             aria-hidden="true"
         >
             <path
                 d={path}
                 fill="none"
-                stroke={positive ? '#4CAF50' : '#ef4444'}
-                strokeWidth={1.8}
+                stroke={positive ? 'var(--accent)' : 'var(--danger)'}
+                strokeWidth={1.6}
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
@@ -137,29 +118,27 @@ function ScoreSparkline({ points }: { points: number[] }) {
     );
 }
 
-const rankTone = (rank: number, isLightTheme: boolean) => {
-    if (rank === 1) return 'border-amber-400/50 bg-amber-400/10 text-amber-300';
-    if (rank === 2) return 'border-zinc-300/40 bg-zinc-300/10 text-zinc-300';
-    if (rank === 3) return 'border-orange-400/40 bg-orange-400/10 text-orange-300';
-    return isLightTheme
-        ? 'border-black/10 bg-black/5 text-zinc-600'
-        : 'border-white/10 bg-white/5 text-zinc-400';
+const rankBadgeTone = (rank: number) => {
+    if (rank === 1) return 'border-amber-500/35 bg-amber-500/12 text-amber-400';
+    if (rank === 2) return 'border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--foreground)]';
+    if (rank === 3) return 'border-orange-500/35 bg-orange-500/12 text-orange-400';
+    return 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]';
 };
 
 const PodiumCard = memo(function PodiumCard({
     worker,
     rank,
     score,
-    isLightTheme,
+    breakdown,
 }: {
     worker: WorkerStats;
     rank: number;
     score: number;
-    isLightTheme: boolean;
+    breakdown: ReturnType<typeof getWorkerBreakdown>;
 }) {
     const publicId = getPublicId(worker);
-    const sparkline = useMemo(() => buildSparkline(worker), [worker]);
-    const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : '🥉';
+    const sparkline = buildSparkline(worker);
+    const isRunning = (worker.runningTasks || 0) > 0;
 
     return (
         <Link
@@ -169,96 +148,13 @@ const PodiumCard = memo(function PodiumCard({
             onMouseEnter={() => prefetchJson(`/api/workers/${encodeURIComponent(publicId)}/tasks`, 15000)}
         >
             <motion.div
-                whileHover={{ y: -4 }}
-                className={`relative overflow-hidden rounded-3xl border p-5 transition-colors ${rankTone(rank, isLightTheme)}`}
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.15 }}
+                className="app-card app-card-interactive flex h-full flex-col justify-between p-5"
             >
-                <div className="absolute right-3 top-3 text-2xl" aria-hidden="true">
-                    {medal}
-                </div>
-                <div className="flex items-center gap-3">
-                    <div
-                        className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border text-lg font-bold uppercase ring-2 ${
-                            isLightTheme ? 'border-black/10 bg-black/5 text-zinc-800 ring-black/5' : 'border-white/15 bg-white/10 text-white ring-white/10'
-                        }`}
-                    >
-                        {worker.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={worker.image} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                            worker.username?.charAt(0) || publicId.charAt(0)
-                        )}
-                    </div>
-                    <div className="min-w-0">
-                        <p className={`truncate text-base font-semibold ${isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
-                            {worker.username || 'Anonymous'}
-                        </p>
-                        <p className={`truncate text-xs ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                            @{publicId}
-                        </p>
-                    </div>
-                </div>
-                <div className="mt-5 flex items-end justify-between gap-3">
-                    <div>
-                        <p className={`text-[10px] font-semibold uppercase tracking-widest ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                            Live score
-                        </p>
-                        <p className={`font-mono text-3xl font-bold tracking-tight ${score < 0 ? 'text-red-400' : isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
-                            {score.toFixed(2)}
-                        </p>
-                    </div>
-                    <ScoreSparkline points={sparkline} />
-                </div>
-            </motion.div>
-        </Link>
-    );
-});
-
-const WorkerCard = memo(function WorkerCard({
-    worker,
-    rank,
-    currentScore,
-    breakdown,
-    isLightTheme,
-    isCurrentUser,
-}: {
-    worker: WorkerStats;
-    rank: number;
-    currentScore: number;
-    breakdown: ReturnType<typeof getWorkerBreakdown>;
-    isLightTheme: boolean;
-    isCurrentUser: boolean;
-}) {
-    const publicId = getPublicId(worker);
-    const encodedUserId = encodeURIComponent(publicId);
-    const sparkline = useMemo(() => buildSparkline(worker), [worker]);
-    const hasPenalty = breakdown.idlePenalty > 0;
-
-    return (
-        <Link
-            href={`/workers/${encodedUserId}`}
-            prefetch
-            onMouseEnter={() => prefetchJson(`/api/workers/${encodedUserId}/tasks`, 15000)}
-        >
-            <motion.div
-                whileHover={{ y: -3, scale: 1.005 }}
-                whileTap={{ scale: 0.995 }}
-                className={`group w-full rounded-2xl border p-4 transition-colors ${
-                    isCurrentUser
-                        ? isLightTheme
-                            ? 'border-black/30 bg-black/[0.04]'
-                            : 'border-white/30 bg-white/[0.06]'
-                        : isLightTheme
-                            ? 'border-black/10 bg-white hover:border-black/20'
-                            : 'border-white/10 bg-black hover:border-zinc-700'
-                }`}
-            >
-                <div className="flex flex-col gap-4 md:flex-row md:items-center">
-                    <div className="flex min-w-0 flex-1 items-center gap-4 md:max-w-[320px]">
-                        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${rankTone(rank, isLightTheme)}`}>
-                            #{rank}
-                        </div>
-
-                        <div className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xl font-bold uppercase ring-1 ${isLightTheme ? 'border-black/10 bg-black/5 text-zinc-800 ring-black/5' : 'border-white/20 bg-white/10 text-white ring-white/20'}`}>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-2)] text-sm font-semibold uppercase text-[var(--foreground)]">
                             {worker.image ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={worker.image} alt="" className="h-full w-full object-cover" />
@@ -266,73 +162,150 @@ const WorkerCard = memo(function WorkerCard({
                                 worker.username?.charAt(0) || publicId.charAt(0)
                             )}
                         </div>
-
-                        <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                                <h3 className={`truncate text-lg font-medium ${isLightTheme ? 'text-zinc-900' : 'text-zinc-200'}`} title={worker.username || publicId}>
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                                <p className="truncate text-sm font-semibold text-[var(--foreground)]">
                                     {worker.username || 'Anonymous'}
-                                </h3>
-                                {isCurrentUser && (
-                                    <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-400">
-                                        You
-                                    </span>
+                                </p>
+                                {isRunning && (
+                                    <span
+                                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)] animate-pulse-live"
+                                        title="Currently running a task"
+                                    />
                                 )}
                             </div>
-                            <p className={`truncate text-xs ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                                @{publicId}
-                            </p>
+                            <p className="truncate text-xs text-[var(--muted)]">@{publicId}</p>
                         </div>
                     </div>
-
-                    <div className="flex flex-row flex-wrap justify-end gap-3 md:ml-auto">
-                        <div className={`flex min-w-[90px] flex-1 flex-col justify-center rounded-xl border px-4 py-2 md:flex-none ${isLightTheme ? 'border-black/10 bg-black/[0.03]' : 'border-white/10 bg-black'}`}>
-                            <span className={`mb-0.5 block text-[10px] font-semibold uppercase tracking-wider ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                                Total Tasks
-                            </span>
-                            <span className={`block text-2xl font-bold leading-none ${isLightTheme ? 'text-zinc-900' : 'text-zinc-300'}`}>
-                                {worker.totalTasks}
-                            </span>
-                        </div>
-                        <div className={`flex min-w-[90px] flex-1 flex-col justify-center rounded-xl border px-4 py-2 md:flex-none ${isLightTheme ? 'border-black/10 bg-black/[0.03]' : 'border-white/10 bg-black'}`}>
-                            <span className={`mb-0.5 block text-[10px] font-semibold uppercase tracking-wider ${isLightTheme ? 'text-zinc-600' : 'text-zinc-400'}`}>
-                                Running
-                            </span>
-                            <span className={`block text-2xl font-bold leading-none ${isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
-                                {worker.runningTasks || 0}
-                            </span>
-                        </div>
-                        <div className={`flex min-w-[90px] flex-1 flex-col justify-center rounded-xl border px-4 py-2 md:flex-none ${isLightTheme ? 'border-black/10 bg-black/[0.03]' : 'border-white/10 bg-black'}`}>
-                            <span className={`mb-0.5 block text-[10px] font-semibold uppercase tracking-wider ${isLightTheme ? 'text-zinc-600' : 'text-zinc-400'}`}>
-                                Completed
-                            </span>
-                            <span className={`block text-2xl font-bold leading-none ${isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
-                                {worker.completedTasks}
-                            </span>
-                        </div>
-                        <div className={`relative flex min-w-[120px] flex-1 flex-col justify-center overflow-hidden rounded-xl border px-4 py-2 md:flex-none ${currentScore < 0 ? 'border-red-500/30 shadow-[0_0_15px_rgba(239,68,68,0.1)]' : 'border-[#4CAF50]/30 shadow-[0_0_15px_rgba(76,175,80,0.08)]'}`}>
-                            <div className={`absolute inset-0 bg-gradient-to-br ${currentScore < 0 ? 'from-red-500/8' : 'from-[#4CAF50]/5'} to-transparent`} />
-                            <span className={`relative mb-0.5 block text-[10px] font-bold uppercase tracking-wider ${currentScore < 0 ? 'text-red-400' : 'text-[#4CAF50]'}`}>
-                                Live Score
-                            </span>
-                            <span className={`relative block font-mono text-2xl font-bold leading-none tracking-tight ${currentScore < 0 ? 'text-red-400' : isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
-                                {currentScore.toFixed(2)}
-                            </span>
-                            <div className="relative mt-1">
-                                <ScoreSparkline points={sparkline} />
-                            </div>
-                        </div>
-                    </div>
+                    <span className={`inline-flex h-6 shrink-0 items-center rounded-md border px-2 font-mono text-[11px] font-semibold tabular-nums ${rankBadgeTone(rank)}`}>
+                        #{rank}
+                    </span>
                 </div>
 
-                <div className={`mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3 text-[10px] ${isLightTheme ? 'border-black/10 text-zinc-600' : 'border-white/10 text-zinc-500'}`}>
-                    <span>Tasks <strong className={isLightTheme ? 'text-zinc-900' : 'text-zinc-300'}>{breakdown.penalizedBaseScore.toFixed(2)}</strong></span>
-                    <span>GitHub <strong className={isLightTheme ? 'text-zinc-900' : 'text-zinc-300'}>{breakdown.githubPoints.toLocaleString()}</strong></span>
-                    <span>Chain <strong className={isLightTheme ? 'text-zinc-900' : 'text-zinc-300'}>{breakdown.chainPoints.toLocaleString()}</strong></span>
-                    <span className={hasPenalty ? 'text-red-400' : ''}>
-                        Idle penalty <strong>-{breakdown.idlePenalty.toFixed(2)}</strong>
+                <div className="mt-5 flex items-end justify-between gap-3">
+                    <div>
+                        <p className="text-[11px] font-medium text-[var(--muted)]">Live score</p>
+                        <p className={`mt-0.5 font-mono text-2xl font-semibold tracking-tight tabular-nums ${score < 0 ? 'text-[var(--danger)]' : 'text-[var(--foreground)]'}`}>
+                            {score.toFixed(2)}
+                        </p>
+                    </div>
+                    <ScoreSparkline points={sparkline} width={84} height={26} />
+                </div>
+
+                <div className="mt-4 flex items-center gap-4 border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)] tabular-nums">
+                    <span>
+                        <strong className="font-medium text-[var(--secondary)]">{worker.completedTasks}</strong> done
+                    </span>
+                    <span>
+                        <strong className="font-medium text-[var(--secondary)]">{breakdown.githubPoints.toLocaleString()}</strong> GH
+                    </span>
+                    <span>
+                        <strong className="font-medium text-[var(--secondary)]">{breakdown.chainPoints.toLocaleString()}</strong> chain
                     </span>
                 </div>
             </motion.div>
+        </Link>
+    );
+});
+
+const WorkerRow = memo(function WorkerRow({
+    worker,
+    rank,
+    currentScore,
+    breakdown,
+    isCurrentUser,
+}: {
+    worker: WorkerStats;
+    rank: number;
+    currentScore: number;
+    breakdown: ReturnType<typeof getWorkerBreakdown>;
+    isCurrentUser: boolean;
+}) {
+    const publicId = getPublicId(worker);
+    const encodedUserId = encodeURIComponent(publicId);
+    const sparkline = buildSparkline(worker);
+    const hasPenalty = breakdown.idlePenalty > 0;
+    const isRunning = (worker.runningTasks || 0) > 0;
+
+    return (
+        <Link
+            href={`/workers/${encodedUserId}`}
+            prefetch
+            onMouseEnter={() => prefetchJson(`/api/workers/${encodedUserId}/tasks`, 15000)}
+            className={`group flex flex-col gap-3 border-b border-[var(--border)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--surface-2)]/50 md:flex-row md:items-center md:gap-4 ${
+                isCurrentUser ? 'bg-[var(--accent-soft)]/50' : ''
+            }`}
+        >
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="w-8 shrink-0 font-mono text-xs font-medium text-[var(--muted)] tabular-nums">
+                    #{rank}
+                </span>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-xs font-semibold uppercase text-[var(--foreground)]">
+                    {worker.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={worker.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                        worker.username?.charAt(0) || publicId.charAt(0)
+                    )}
+                </div>
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                        <span className="truncate text-[13.5px] font-medium text-[var(--foreground)] group-hover:text-[var(--accent-strong)] transition-colors">
+                            {worker.username || 'Anonymous'}
+                        </span>
+                        {isRunning && (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)] animate-pulse-live" title="Running task" />
+                        )}
+                        {isCurrentUser && (
+                            <span className="shrink-0 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-strong)]">
+                                You
+                            </span>
+                        )}
+                    </div>
+                    <p className="truncate text-xs text-[var(--muted)]">
+                        @{publicId}
+                        <span className="mx-1.5 text-[var(--border-strong)]">·</span>
+                        GH {breakdown.githubPoints.toLocaleString()}
+                        <span className="mx-1.5 text-[var(--border-strong)]">·</span>
+                        Chain {breakdown.chainPoints.toLocaleString()}
+                        {hasPenalty && (
+                            <>
+                                <span className="mx-1.5 text-[var(--border-strong)]">·</span>
+                                <span className="text-[var(--danger)]">−{breakdown.idlePenalty.toFixed(1)} idle</span>
+                            </>
+                        )}
+                    </p>
+                </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 pl-11 md:justify-end md:pl-0">
+                <div className="flex items-center gap-5 text-xs tabular-nums">
+                    <div className="w-12 text-right">
+                        <p className="text-[10px] text-[var(--muted)] md:hidden">Total</p>
+                        <p className="font-medium text-[var(--secondary)]">{worker.totalTasks}</p>
+                    </div>
+                    <div className="w-14 text-right">
+                        <p className="text-[10px] text-[var(--muted)] md:hidden">Running</p>
+                        <p className={`font-medium ${isRunning ? 'text-[var(--accent-strong)]' : 'text-[var(--muted)]'}`}>
+                            {worker.runningTasks || 0}
+                        </p>
+                    </div>
+                    <div className="w-12 text-right">
+                        <p className="text-[10px] text-[var(--muted)] md:hidden">Done</p>
+                        <p className="font-medium text-[var(--secondary)]">{worker.completedTasks}</p>
+                    </div>
+                </div>
+
+                <div className="hidden sm:block">
+                    <ScoreSparkline points={sparkline} width={72} height={22} />
+                </div>
+
+                <div className="w-24 text-right">
+                    <p className={`font-mono text-sm font-semibold tabular-nums ${currentScore < 0 ? 'text-[var(--danger)]' : 'text-[var(--foreground)]'}`}>
+                        {currentScore.toFixed(2)}
+                    </p>
+                </div>
+            </div>
         </Link>
     );
 });
@@ -349,11 +322,8 @@ function LiveWorkerList({
     currentUsername?: string;
 }) {
     const [currentTime, setCurrentTime] = useState(() => Date.now());
-    const isLightTheme = useIsLightTheme();
 
     useEffect(() => {
-        // Scores move by about 0.01 every 10 seconds. A 1s tick resorted every
-        // card and made the leaderboard feel stuck.
         const interval = setInterval(() => {
             if (document.visibilityState === 'hidden') return;
             setCurrentTime(Date.now());
@@ -387,51 +357,72 @@ function LiveWorkerList({
     const showPodium = filter === 'all' && !query.trim() && filteredWorkers.length >= 3;
     const listWorkers = showPodium ? filteredWorkers.slice(3) : filteredWorkers;
 
+    if (filteredWorkers.length === 0) {
+        return (
+            <div className="app-card px-6 py-16 text-center">
+                <p className="text-sm font-medium text-[var(--foreground)]">
+                    {initialWorkers.length === 0 ? 'No workers yet' : 'No workers match this view'}
+                </p>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                    {initialWorkers.length === 0
+                        ? 'Tasks need to be created before the leaderboard appears.'
+                        : 'Try clearing the search or switching the filter.'}
+                </p>
+                {initialWorkers.length === 0 && (
+                    <Link href="/itime" className="app-btn-primary mt-5">
+                        Start a task
+                    </Link>
+                )}
+            </div>
+        );
+    }
+
     return (
-        <div className="flex flex-col gap-5 max-w-5xl">
+        <div className="space-y-5">
             {showPodium && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    {filteredWorkers.slice(0, 3).map(({ worker, score }, index) => (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {filteredWorkers.slice(0, 3).map(({ worker, score, breakdown }, index) => (
                         <PodiumCard
                             key={getPublicId(worker)}
                             worker={worker}
                             rank={index + 1}
                             score={score}
-                            isLightTheme={isLightTheme}
+                            breakdown={breakdown}
                         />
                     ))}
                 </div>
             )}
 
-            {filteredWorkers.length === 0 ? (
-                <div className={`rounded-2xl border p-10 text-center ${isLightTheme ? 'border-black/10 bg-white' : 'border-white/10 bg-black'}`}>
-                    <div className="mb-3 text-4xl">🏁</div>
-                    <p className={`text-lg font-medium ${isLightTheme ? 'text-zinc-900' : 'text-zinc-200'}`}>
-                        {initialWorkers.length === 0 ? 'No workers yet' : 'No workers match this view'}
-                    </p>
-                    <p className={`mt-1 text-sm ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                        {initialWorkers.length === 0
-                            ? 'Tasks need to be created before the leaderboard appears.'
-                            : 'Try clearing the search or switching the filter.'}
-                    </p>
-                    {initialWorkers.length === 0 && (
-                        <Link href="/itime" className="mt-5 inline-block">
-                            <LiquidButton className="text-white">Start a task</LiquidButton>
-                        </Link>
-                    )}
+            {listWorkers.length > 0 && (
+                <div className="app-card overflow-hidden">
+                    <div className="hidden items-center justify-between border-b border-[var(--border)] bg-[var(--background)]/40 px-4 py-2.5 text-[11px] font-medium text-[var(--muted)] md:flex">
+                        <div className="flex items-center gap-3">
+                            <span className="w-8">Rank</span>
+                            <span>Worker</span>
+                        </div>
+                        <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-5">
+                                <span className="w-12 text-right">Total</span>
+                                <span className="w-14 text-right">Running</span>
+                                <span className="w-12 text-right">Done</span>
+                            </div>
+                            <span className="hidden w-[72px] text-right sm:block">14d</span>
+                            <span className="w-24 text-right">Score</span>
+                        </div>
+                    </div>
+                    <div>
+                        {listWorkers.map(({ worker, score, breakdown }, index) => (
+                            <WorkerRow
+                                key={getPublicId(worker)}
+                                worker={worker}
+                                rank={showPodium ? index + 4 : index + 1}
+                                currentScore={score}
+                                breakdown={breakdown}
+                                isCurrentUser={Boolean(currentUsername) && worker.username === currentUsername}
+                            />
+                        ))}
+                    </div>
                 </div>
-            ) : (
-                listWorkers.map(({ worker, score, breakdown }, index) => (
-                    <WorkerCard
-                        key={getPublicId(worker)}
-                        worker={worker}
-                        rank={showPodium ? index + 4 : index + 1}
-                        currentScore={score}
-                        breakdown={breakdown}
-                        isLightTheme={isLightTheme}
-                        isCurrentUser={Boolean(currentUsername) && worker.username === currentUsername}
-                    />
-                ))
             )}
         </div>
     );
@@ -446,7 +437,6 @@ export default function WorkersPage() {
     const [error, setError] = useState<string | null>(null);
     const [filter, setFilter] = useState<WorkerFilter>('all');
     const [query, setQuery] = useState('');
-    const isLightTheme = useIsLightTheme();
 
     const fetchWorkers = useCallback(async (force: boolean = false) => {
         try {
@@ -493,102 +483,112 @@ export default function WorkersPage() {
         [workers]
     );
 
+    const totalTracked = useMemo(
+        () => workers.reduce((sum, worker) => sum + worker.totalTasks, 0),
+        [workers]
+    );
+
     return (
-        <div className="flex flex-col md:flex-row min-h-screen bg-black">
+        <div className="app-page">
             <Sidebar />
-            <main className="flex-1 p-4 md:p-8 pt-20 md:pt-8 w-full">
-                <div className="space-y-8">
+            <main className="w-full flex-1 px-4 pb-16 pt-20 md:px-8 md:pt-8">
+                <div className="mx-auto max-w-6xl space-y-6">
+                    {/* Header */}
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div>
-                            <p className={`mb-2 text-[10px] font-bold uppercase tracking-[0.25em] ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                                Live directory
-                            </p>
-                            <h1 className={`text-3xl font-bold tracking-tight ${isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
+                            <p className="app-kicker mb-1.5">Leaderboard</p>
+                            <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)] md:text-3xl">
                                 Workers
                             </h1>
-                            <p className={`mt-1 ${isLightTheme ? 'text-zinc-700' : 'text-zinc-400'}`}>
-                                Every task, commit and chain block in one live score.
+                            <p className="mt-1 text-sm text-[var(--secondary)]">
+                                Every task, commit, and chain block in one live score.
                             </p>
                         </div>
-                        <Link href="/itime" prefetch>
-                            <LiquidButton className="text-white">+ Add Task</LiquidButton>
+                        <Link href="/itime" prefetch className="app-btn-primary self-start sm:self-auto">
+                            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 5v14m-7-7h14" />
+                            </svg>
+                            Add task
                         </Link>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4 md:grid-cols-4 max-w-5xl">
+                    {/* Metrics */}
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {[
-                            { label: 'Workers', value: totalSignup, tone: 'default' },
-                            { label: 'Running now', value: totalRunning, tone: 'green' },
-                            { label: 'Tasks tracked', value: workers.reduce((sum, worker) => sum + worker.totalTasks, 0), tone: 'default' },
-                            { label: 'Refresh', value: '60s', tone: 'default' },
+                            { label: 'Workers', value: totalSignup.toLocaleString(), accent: false },
+                            { label: 'Running now', value: totalRunning.toLocaleString(), accent: true },
+                            { label: 'Tasks tracked', value: totalTracked.toLocaleString(), accent: false },
+                            { label: 'Refresh cadence', value: '60s', accent: false },
                         ].map((stat) => (
-                            <div
-                                key={stat.label}
-                                className={`rounded-2xl border p-4 md:p-5 ${isLightTheme ? 'border-black/10 bg-white' : 'border-white/10 bg-black'}`}
-                            >
-                                <p className={`text-[10px] font-semibold uppercase tracking-widest ${isLightTheme ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                                    {stat.label}
-                                </p>
-                                <p className={`mt-2 truncate text-2xl font-bold ${stat.tone === 'green' ? 'text-[#4CAF50]' : isLightTheme ? 'text-zinc-900' : 'text-white'}`}>
+                            <div key={stat.label} className="app-card px-4 py-3.5">
+                                <p className="text-xs font-medium text-[var(--muted)]">{stat.label}</p>
+                                <p className={`mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums ${stat.accent ? 'text-[var(--accent-strong)]' : 'text-[var(--foreground)]'}`}>
                                     {stat.value}
                                 </p>
                             </div>
                         ))}
                     </div>
 
-                    <div className="flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex gap-1 overflow-x-auto rounded-full border border-white/10 bg-white/5 p-1">
+                    {/* Controls */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="app-tab-group overflow-x-auto">
                             {FILTERS.map((item) => (
                                 <button
                                     key={item.id}
                                     type="button"
                                     onClick={() => setFilter(item.id)}
-                                    className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-                                        filter === item.id
-                                            ? isLightTheme
-                                                ? 'bg-black text-white'
-                                                : 'bg-white text-black'
-                                            : isLightTheme
-                                                ? 'text-zinc-600 hover:text-zinc-900'
-                                                : 'text-zinc-400 hover:text-white'
-                                    }`}
+                                    className={`app-tab ${filter === item.id ? 'app-tab-active' : ''}`}
                                 >
                                     {item.label}
                                 </button>
                             ))}
                         </div>
-                        <input
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Search workers..."
-                            className="app-input max-w-xs py-2 text-sm"
-                            aria-label="Search workers"
-                        />
+                        <div className="relative w-full sm:max-w-xs">
+                            <svg
+                                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" />
+                            </svg>
+                            <input
+                                value={query}
+                                onChange={(event) => setQuery(event.target.value)}
+                                placeholder="Filter workers…"
+                                className="app-input pl-9 py-1.5 text-[13px]"
+                                aria-label="Search workers"
+                            />
+                        </div>
                     </div>
 
-                    <div>
-                        {loading ? (
-                            <div className="flex max-w-5xl flex-col gap-3">
+                    {/* Content */}
+                    {loading ? (
+                        <div className="space-y-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 {[1, 2, 3].map((item) => (
-                                    <div key={item} className="h-28 animate-pulse rounded-2xl border border-white/10 bg-white/5" />
+                                    <div key={item} className="app-card h-36 animate-pulse" />
                                 ))}
                             </div>
-                        ) : error && workers.length === 0 ? (
-                            <div className="flex max-w-5xl flex-col items-center justify-center gap-4 rounded-2xl border border-white/10 bg-black p-12 text-white">
-                                <p>Error: {error}</p>
-                                <LiquidButton onClick={() => fetchWorkers(true)} className="px-4 py-2 text-white">
-                                    Retry
-                                </LiquidButton>
-                            </div>
-                        ) : (
-                            <LiveWorkerList
-                                initialWorkers={workers}
-                                filter={filter}
-                                query={query}
-                                currentUsername={initialSettings?.username}
-                            />
-                        )}
-                    </div>
+                            <div className="app-card h-64 animate-pulse" />
+                        </div>
+                    ) : error && workers.length === 0 ? (
+                        <div className="app-card flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
+                            <p className="text-sm font-medium text-[var(--foreground)]">Could not load leaderboard</p>
+                            <p className="text-xs text-[var(--muted)]">{error}</p>
+                            <button type="button" onClick={() => fetchWorkers(true)} className="app-btn-secondary mt-2">
+                                Retry
+                            </button>
+                        </div>
+                    ) : (
+                        <LiveWorkerList
+                            initialWorkers={workers}
+                            filter={filter}
+                            query={query}
+                            currentUsername={initialSettings?.username}
+                        />
+                    )}
                 </div>
             </main>
         </div>

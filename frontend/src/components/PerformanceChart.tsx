@@ -465,6 +465,7 @@ export const PerformanceChart = memo(function PerformanceChart({
         const dayMap = new Map(days.map((day) => [day.timestamp, day]));
         const weeks: DailyScoreWeek[] = [];
         let lastLabeledMonth: string | undefined;
+        let lastLabeledWeekIndex = -3;
 
         for (let weekStart = gridStart; weekStart <= todayStart; weekStart += 7 * DAY_MS) {
             const weekDays: Array<DailyScoreDay | null> = [];
@@ -477,7 +478,10 @@ export const PerformanceChart = memo(function PerformanceChart({
             for (const day of weekDays) {
                 if (!day) continue;
                 if (day.monthLabel !== lastLabeledMonth) {
-                    monthLabel = day.monthLabel;
+                    if (weeks.length - lastLabeledWeekIndex >= 3) {
+                        monthLabel = day.monthLabel;
+                        lastLabeledWeekIndex = weeks.length;
+                    }
                     lastLabeledMonth = day.monthLabel;
                     break;
                 }

@@ -1,12 +1,22 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { LiquidButton } from '@/components/ui/liquid-glass-button';
+
+interface CreatedChain {
+    _id: string;
+    name: string;
+    status: 'Active' | 'Idle' | 'Burst';
+    totalTime: number;
+    maxTime?: number;
+    members: Array<{ name?: string; image?: string | null; isWorking?: boolean; isMe?: boolean }>;
+    isOwner?: boolean;
+    createdAt?: string | Date;
+}
 
 interface CreateChainModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onChainCreated: (chain: any) => void;
+    onChainCreated: (chain: CreatedChain) => void;
 }
 
 export function CreateChainModal({ isOpen, onClose, onChainCreated }: CreateChainModalProps) {
@@ -89,7 +99,6 @@ export function CreateChainModal({ isOpen, onClose, onChainCreated }: CreateChai
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        // The API always adds the creator, so a solo chain is valid.
         if (!name) return;
 
         setIsSubmitting(true);
@@ -108,7 +117,6 @@ export function CreateChainModal({ isOpen, onClose, onChainCreated }: CreateChai
                 const data = await response.json();
                 onChainCreated(data.chain);
                 onClose();
-                // Reset form
                 setName('');
                 setMembers([]);
                 setWhatsappLink('');
@@ -126,36 +134,46 @@ export function CreateChainModal({ isOpen, onClose, onChainCreated }: CreateChai
     };
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
-            <div 
-                className="bg-black border border-white/10 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl"
+        <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[3px]"
+            onClick={onClose}
+        >
+            <div
+                className="w-full max-w-md overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-[var(--shadow-lg)]"
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="p-6 border-b border-white/10 flex justify-between items-center">
-                    <h2 className="text-xl font-bold text-white">Create New Chain</h2>
-                    <button onClick={onClose} className="text-zinc-500 hover:text-white transition-colors">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+                    <h2 className="text-base font-semibold text-[var(--foreground)]">Create new chain</h2>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close modal"
+                        className="rounded-md p-1 text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--foreground)]"
+                    >
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-6">
-                    <div className="space-y-2">
-                        <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Chain Name</label>
+                <form onSubmit={handleSubmit} className="space-y-4 p-5">
+                    <div>
+                        <label className="mb-1.5 block text-xs font-medium text-[var(--secondary)]">Chain name</label>
                         <input
                             type="text"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            placeholder="e.g. IIT Study Squad"
-                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-600 focus:outline-none focus:border-white/20 transition-colors"
+                            placeholder="e.g. Deep Work Squad"
+                            className="app-input"
                             required
                         />
                     </div>
 
-                    <div className="space-y-2">
-                        <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Add Members (Email or Username)</label>
-                        <div className="flex gap-2 relative">
+                    <div>
+                        <label className="mb-1.5 block text-xs font-medium text-[var(--secondary)]">
+                            Add members (email or username)
+                        </label>
+                        <div className="relative flex gap-2">
                             <input
                                 type="text"
                                 value={memberInput}
@@ -163,22 +181,27 @@ export function CreateChainModal({ isOpen, onClose, onChainCreated }: CreateChai
                                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddMember())}
                                 onFocus={() => memberInput.trim() && setShowSuggestions(true)}
                                 onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                                placeholder="priyanshu or member@example.com"
-                                className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-600 focus:outline-none focus:border-white/20 transition-colors"
+                                placeholder="username or email"
+                                className="app-input flex-1"
                             />
-                            <LiquidButton type="button" onClick={handleAddMember} size="sm" className="px-4" disabled={isCheckingMember}>
-                                {isCheckingMember ? 'Checking...' : 'Add'}
-                            </LiquidButton>
-                            
+                            <button
+                                type="button"
+                                onClick={handleAddMember}
+                                disabled={isCheckingMember}
+                                className="app-btn-secondary shrink-0"
+                            >
+                                {isCheckingMember ? 'Checking…' : 'Add'}
+                            </button>
+
                             {showSuggestions && suggestions.length > 0 && (
-                                <div className="absolute top-[calc(100%+0.5rem)] left-0 right-0 bg-zinc-900 border border-white/10 rounded-xl overflow-hidden z-50 shadow-2xl max-h-48 overflow-y-auto">
+                                <div className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-50 max-h-48 overflow-y-auto rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] shadow-[var(--shadow-lg)]">
                                     {suggestions.map((suggestion, index) => {
                                         const identifier = suggestion.username;
                                         if (!identifier) return null;
                                         return (
                                             <div
                                                 key={index}
-                                                className="px-4 py-3 hover:bg-white/10 cursor-pointer flex justify-between items-center transition-colors border-b border-white/5 last:border-0"
+                                                className="flex cursor-pointer items-center justify-between border-b border-[var(--border)] px-3.5 py-2.5 transition-colors last:border-0 hover:bg-[var(--surface-2)]"
                                                 onClick={() => {
                                                     setMemberError('');
                                                     if (!members.includes(identifier)) {
@@ -190,10 +213,10 @@ export function CreateChainModal({ isOpen, onClose, onChainCreated }: CreateChai
                                                     setShowSuggestions(false);
                                                 }}
                                             >
-                                                <div className="flex flex-col">
-                                                    <span className="text-white text-sm font-medium">{suggestion.username}</span>
-                                                </div>
-                                                <div className="text-xs text-zinc-400 bg-white/5 px-2 py-1 rounded">Add</div>
+                                                <span className="text-[13px] font-medium text-[var(--foreground)]">{suggestion.username}</span>
+                                                <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] text-[var(--muted)]">
+                                                    Add
+                                                </span>
                                             </div>
                                         );
                                     })}
@@ -201,40 +224,57 @@ export function CreateChainModal({ isOpen, onClose, onChainCreated }: CreateChai
                             )}
                         </div>
                         {memberError && (
-                            <p className="text-xs text-red-400 mt-2">{memberError}</p>
+                            <p className="mt-1.5 text-xs text-[var(--danger)]">{memberError}</p>
                         )}
-                        
-                        <div className="flex flex-wrap gap-2 mt-3">
-                            {members.map(identifier => (
-                                <div key={identifier} className="bg-white/10 text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/10">
-                                    <span>{identifier}</span>
-                                    <button type="button" onClick={() => removeMember(identifier)} className="text-zinc-400 hover:text-white">
-                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
+
+                        {members.length > 0 && (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                {members.map(identifier => (
+                                    <div
+                                        key={identifier}
+                                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs text-[var(--foreground)]"
+                                    >
+                                        <span>{identifier}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => removeMember(identifier)}
+                                            className="text-[var(--muted)] hover:text-[var(--foreground)]"
+                                            aria-label={`Remove ${identifier}`}
+                                        >
+                                            <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
-                    <div className="space-y-2">
-                        <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">WhatsApp Group Link (Optional)</label>
+                    <div>
+                        <label className="mb-1.5 block text-xs font-medium text-[var(--secondary)]">
+                            WhatsApp group link (optional)
+                        </label>
                         <input
                             type="url"
                             value={whatsappLink}
                             onChange={(e) => setWhatsappLink(e.target.value)}
-                            placeholder="https://chat.whatsapp.com/..."
-                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-600 focus:outline-none focus:border-white/20 transition-colors"
+                            placeholder="https://chat.whatsapp.com/…"
+                            className="app-input"
                         />
                     </div>
 
-                    <div className="pt-4">
-                        <LiquidButton 
-                            type="submit" 
-                            className="w-full py-4 text-white font-bold"
+                    <div className="flex justify-end gap-2 pt-2">
+                        <button type="button" onClick={onClose} className="app-btn-secondary">
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className="app-btn-primary"
                             disabled={isSubmitting || isCheckingMember || !name}
                         >
-                            {isSubmitting ? 'Creating...' : 'Create Chain'}
-                        </LiquidButton>
+                            {isSubmitting ? 'Creating…' : 'Create chain'}
+                        </button>
                     </div>
                 </form>
             </div>

@@ -32,26 +32,26 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 const ICONS: Record<ToastVariant, ReactNode> = {
     success: (
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+        <svg className="h-4 w-4 text-[var(--accent-strong)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 13l4 4L19 7" />
         </svg>
     ),
     error: (
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+        <svg className="h-4 w-4 text-[var(--danger)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
         </svg>
     ),
     info: (
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v4m0 4h.01M12 3a9 9 0 110 18 9 9 0 010-18z" />
+        <svg className="h-4 w-4 text-[var(--secondary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 9v4m0 4h.01M12 3a9 9 0 110 18 9 9 0 010-18z" />
         </svg>
     ),
 };
 
 const TONE: Record<ToastVariant, string> = {
-    success: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
-    error: 'border-red-500/30 bg-red-500/10 text-red-300',
-    info: 'border-white/15 bg-white/10 text-zinc-200',
+    success: 'border-[var(--accent-border)] bg-[var(--surface)]',
+    error: 'border-red-500/30 bg-[var(--surface)]',
+    info: 'border-[var(--border-strong)] bg-[var(--surface)]',
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -80,7 +80,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <ToastContext.Provider value={value}>
             {children}
             <div
-                className="pointer-events-none fixed bottom-20 right-4 z-[200] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 md:bottom-6"
+                className="pointer-events-none fixed bottom-20 right-4 z-[200] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 md:bottom-5"
                 aria-live="polite"
                 aria-atomic="false"
             >
@@ -88,18 +88,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     {toasts.map((entry) => (
                         <motion.div
                             key={entry.id}
-                            initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                            initial={{ opacity: 0, y: 12, scale: 0.985 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, x: 24, scale: 0.98 }}
-                            transition={{ duration: 0.18 }}
-                            className={`pointer-events-auto flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-xl ${TONE[entry.variant || 'info']}`}
+                            exit={{ opacity: 0, x: 20, scale: 0.985 }}
+                            transition={{ duration: 0.16 }}
+                            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-3.5 py-3 shadow-[var(--shadow-lg)] ${TONE[entry.variant || 'info']}`}
                             role="status"
                         >
                             <span className="mt-0.5 shrink-0">{ICONS[entry.variant || 'info']}</span>
                             <div className="min-w-0 flex-1">
-                                <p className="text-sm font-semibold text-white">{entry.title}</p>
+                                <p className="text-[13px] font-semibold text-[var(--foreground)]">{entry.title}</p>
                                 {entry.description && (
-                                    <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">
+                                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--secondary)]">
                                         {entry.description}
                                     </p>
                                 )}
@@ -107,7 +107,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                             <button
                                 type="button"
                                 onClick={() => dismiss(entry.id)}
-                                className="shrink-0 rounded-md p-1 text-zinc-500 transition-colors hover:text-white"
+                                className="shrink-0 rounded-md p-1 text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--foreground)]"
                                 aria-label="Dismiss notification"
                             >
                                 <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
