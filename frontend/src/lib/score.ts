@@ -36,9 +36,62 @@ interface NormalizedSnapshot {
     points: number;
 }
 
+interface CompiledSegment {
+    start: number;
+    end: number; // Infinity when open-ended
+}
+
+interface CompiledTask {
+    taskStartTime: number;
+    completed: boolean;
+    actualCompletedAt: number | undefined;
+    isLegacy: boolean;
+    enabled: boolean;
+    startTime: number;
+    pausedElapsed: number;
+    /** Base active ms added when synthetic events do not start with 'start'. */
+    preEventPausedMs: number;
+    /** Non-overlapping chronological active segments derived from syntheticEvents. */
+    segments: CompiledSegment[];
+    /** Prefix sum of closed durations: prefixMs[i] = sum of (end - start) for segments[0..i-1]. */
+    prefixMs: number[];
+    /** Total closed ms across all finite segments (plus open segment flagged separately). */
+    totalClosedMs: number;
+    /** Timestamp of the final event (Infinity if none). */
+    lastEventTimestamp: number;
+}
+
+interface MergedInterval {
+    start: number;
+    end: number;
+    /** Cumulative idle ms in [penaltyStart, start]. */
+    prefixIdleMs: number;
+}
+
+interface ScoreIndex {
+    /** Non-cancelled tasks sorted ascending by taskStartTime. */
+    baseTasks: CompiledTask[];
+    /** First taskStartTime across all tasks (including cancelled). */
+    firstTrackedTaskStart: number;
+    /** max(april1st2026Ist, firstTrackedTaskStart). */
+    penaltyStart: number;
+    /** Merged active intervals clamped to >= penaltyStart, with idle prefix sums. */
+    mergedIdleIntervals: MergedInterval[];
+}
+
+export interface ScoreEvaluator {
+    getBreakdown: (t: number) => ScoreBreakdown;
+    getScore: (t: number) => number;
+}
+
+const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+const APRIL_1_2026_IST = Date.UTC(2026, 3, 1, 0, 0, 0, 0) - IST_OFFSET_MS;
+
 const normalizedHistoryCache = new WeakMap<readonly BonusPointsSnapshot[], NormalizedSnapshot[]>();
 const syntheticEventsCache = new WeakMap<ScoreTask, ScoreEvent[]>();
 const actualCompletedAtCache = new WeakMap<ScoreTask, number | undefined>();
+const compiledTaskCache = new WeakMap<ScoreTask, CompiledTask>();
+const scoreIndexCache = new WeakMap<readonly ScoreTask[], ScoreIndex>();
 
 function roundScore(value: number): number {
     return Math.round(value * 100) / 100;
@@ -87,73 +140,260 @@ function getSyntheticEvents(task: ScoreTask): ScoreEvent[] | null {
     return syntheticEvents;
 }
 
-export function computeBaseScore(tasks: ScoreTask[], t: number): number {
+function compileTask(task: ScoreTask): CompiledTask {
+    const cached = compiledTaskCache.get(task);
+    if (cached) return cached;
+
+    const firstEvent = task.events?.[0];
+    const taskStartTime = firstEvent?.type === 'start'
+        ? firstEvent.timestamp
+        : (task.startTime || firstEvent?.timestamp || 0);
+    const actualCompletedAt = getActualCompletedAt(task);
+    const syntheticEvents = getSyntheticEvents(task);
+
+    if (!syntheticEvents) {
+        const compiled: CompiledTask = {
+            taskStartTime,
+            completed: task.completed,
+            actualCompletedAt,
+            isLegacy: true,
+            enabled: task.enabled,
+            startTime: task.startTime,
+            pausedElapsed: task.pausedElapsed,
+            preEventPausedMs: 0,
+            segments: [],
+            prefixMs: [0],
+            totalClosedMs: 0,
+            lastEventTimestamp: 0,
+        };
+        compiledTaskCache.set(task, compiled);
+        return compiled;
+    }
+
+    const segments: CompiledSegment[] = [];
+    const prefixMs: number[] = [0];
+    let totalClosedMs = 0;
+    let isRunning = false;
+    let lastStartTime = 0;
+
+    for (const ev of syntheticEvents) {
+        if (ev.type === 'start') {
+            if (!isRunning) {
+                isRunning = true;
+                lastStartTime = ev.timestamp;
+            }
+        } else if (ev.type === 'pause' || ev.type === 'complete') {
+            if (isRunning) {
+                segments.push({ start: lastStartTime, end: ev.timestamp });
+                totalClosedMs += (ev.timestamp - lastStartTime);
+                prefixMs.push(totalClosedMs);
+                isRunning = false;
+            }
+        }
+    }
+
+    if (isRunning) {
+        segments.push({ start: lastStartTime, end: Number.POSITIVE_INFINITY });
+        prefixMs.push(totalClosedMs);
+    }
+
+    const preEventPausedMs = (task.pausedElapsed > 0 && syntheticEvents[0]?.type !== 'start')
+        ? task.pausedElapsed * 1000
+        : 0;
+    const lastEventTimestamp = syntheticEvents[syntheticEvents.length - 1]?.timestamp ?? 0;
+
+    const compiled: CompiledTask = {
+        taskStartTime,
+        completed: task.completed,
+        actualCompletedAt,
+        isLegacy: false,
+        enabled: task.enabled,
+        startTime: task.startTime,
+        pausedElapsed: task.pausedElapsed,
+        preEventPausedMs,
+        segments,
+        prefixMs,
+        totalClosedMs,
+        lastEventTimestamp,
+    };
+
+    compiledTaskCache.set(task, compiled);
+    return compiled;
+}
+
+function getTaskActiveMsAt(task: CompiledTask, t: number, isCompletedByT: boolean): number {
+    if (task.isLegacy) {
+        if (!task.startTime || task.startTime > t) return 0;
+        if (isCompletedByT) {
+            const completedAtMs = task.actualCompletedAt ?? task.startTime;
+            return completedAtMs - task.startTime;
+        }
+        if (!task.completed && !task.enabled) {
+            return task.pausedElapsed * 1000;
+        }
+        return t - task.startTime;
+    }
+
+    const segs = task.segments;
+    const len = segs.length;
+    if (len === 0) return task.preEventPausedMs;
+
+    // Fast path for the common case where t is at or after the final event
+    if (t >= task.lastEventTimestamp) {
+        let total = task.totalClosedMs;
+        const last = segs[len - 1];
+        if (last.end === Number.POSITIVE_INFINITY && !isCompletedByT && last.start <= t) {
+            total += (t - last.start);
+        }
+        return total + task.preEventPausedMs;
+    }
+
+    // Fast path before the very first segment
+    if (t < segs[0].start) {
+        return task.preEventPausedMs;
+    }
+
+    // Binary search for the last segment with start <= t
+    let lo = 0;
+    let hi = len - 1;
+    let idx = 0;
+    while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        if (segs[mid].start <= t) {
+            idx = mid;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+
+    let total = task.prefixMs[idx];
+    const seg = segs[idx];
+    if (seg.end <= t) {
+        total += (seg.end - seg.start);
+    } else if (!isCompletedByT) {
+        total += (t - seg.start);
+    }
+    return total + task.preEventPausedMs;
+}
+
+function getScoreIndex(tasks: readonly ScoreTask[]): ScoreIndex {
+    const cached = scoreIndexCache.get(tasks);
+    if (cached) return cached;
+
+    const baseTasks: CompiledTask[] = [];
+    const rawIntervals: Array<{ start: number; end: number }> = [];
+    let firstTrackedTaskStart = Number.POSITIVE_INFINITY;
+
+    for (const rawTask of tasks) {
+        const compiled = compileTask(rawTask);
+        if (!compiled.taskStartTime) continue;
+
+        if (compiled.taskStartTime < firstTrackedTaskStart) {
+            firstTrackedTaskStart = compiled.taskStartTime;
+        }
+
+        if (!rawTask.cancelledAt) {
+            baseTasks.push(compiled);
+        }
+
+        if (compiled.isLegacy) {
+            if (compiled.startTime) {
+                let end: number;
+                if (compiled.completed && compiled.actualCompletedAt !== undefined) {
+                    end = compiled.actualCompletedAt;
+                } else if (!compiled.completed && !compiled.enabled) {
+                    end = compiled.startTime + compiled.pausedElapsed * 1000;
+                } else {
+                    end = Number.POSITIVE_INFINITY;
+                }
+                if (end >= compiled.startTime) {
+                    rawIntervals.push({ start: compiled.startTime, end });
+                }
+            }
+        } else {
+            for (const seg of compiled.segments) {
+                const segEnd = seg.end === Number.POSITIVE_INFINITY && compiled.completed && compiled.actualCompletedAt !== undefined
+                    ? compiled.actualCompletedAt
+                    : seg.end;
+                if (segEnd >= seg.start) {
+                    rawIntervals.push({ start: seg.start, end: segEnd });
+                }
+            }
+        }
+    }
+
+    baseTasks.sort((a, b) => a.taskStartTime - b.taskStartTime);
+
+    const penaltyStart = Number.isFinite(firstTrackedTaskStart)
+        ? Math.max(APRIL_1_2026_IST, firstTrackedTaskStart)
+        : Number.POSITIVE_INFINITY;
+
+    const mergedIdleIntervals: MergedInterval[] = [];
+    if (Number.isFinite(penaltyStart) && rawIntervals.length > 0) {
+        rawIntervals.sort((a, b) => a.start - b.start);
+
+        let curStart = -1;
+        let curEnd = -1;
+        let hasCur = false;
+        let prevEnd = penaltyStart;
+        let idleSoFar = 0;
+
+        for (const interval of rawIntervals) {
+            if (interval.end <= penaltyStart) continue;
+            const start = Math.max(interval.start, penaltyStart);
+            const end = interval.end;
+
+            if (!hasCur) {
+                curStart = start;
+                curEnd = end;
+                hasCur = true;
+            } else if (start <= curEnd) {
+                if (end > curEnd) curEnd = end;
+            } else {
+                idleSoFar += (curStart - prevEnd);
+                mergedIdleIntervals.push({ start: curStart, end: curEnd, prefixIdleMs: idleSoFar });
+                prevEnd = curEnd;
+                curStart = start;
+                curEnd = end;
+            }
+        }
+
+        if (hasCur) {
+            idleSoFar += (curStart - prevEnd);
+            mergedIdleIntervals.push({ start: curStart, end: curEnd, prefixIdleMs: idleSoFar });
+        }
+    }
+
+    const index: ScoreIndex = {
+        baseTasks,
+        firstTrackedTaskStart,
+        penaltyStart,
+        mergedIdleIntervals,
+    };
+
+    scoreIndexCache.set(tasks, index);
+    return index;
+}
+
+function computeBaseScoreFromIndex(index: ScoreIndex, t: number): number {
+    const baseTasks = index.baseTasks;
+    const len = baseTasks.length;
+    if (len === 0) return 0;
+
     let totalTasks = 0;
     let completedTasks = 0;
     let runningTasksHours = 0;
     let completedTasksHours = 0;
 
-    for (const task of tasks) {
-        // Runtime-cancelled tasks are a safety stop, not a failed task. Counting
-        // them permanently damaged completion rate and average speed.
-        if (task.cancelledAt) continue;
-
-        const firstEvent = task.events?.[0];
-        const taskStartTime = firstEvent?.type === 'start'
-            ? firstEvent.timestamp
-            : (task.startTime || firstEvent?.timestamp);
-        if (!taskStartTime || taskStartTime > t) continue;
+    for (let i = 0; i < len; i++) {
+        const task = baseTasks[i];
+        if (task.taskStartTime > t) break;
 
         totalTasks++;
 
-        const actualCompletedAt = getActualCompletedAt(task);
-        const isCompletedByT = !!(task.completed && actualCompletedAt && actualCompletedAt <= t);
-
-        let taskHours = 0;
-        const syntheticEvents = getSyntheticEvents(task);
-        if (!syntheticEvents) {
-            if (task.startTime && task.startTime <= t) {
-                if (isCompletedByT) {
-                    const completedAtMs = actualCompletedAt ?? task.startTime;
-                    taskHours = (completedAtMs - task.startTime) / (1000 * 3600);
-                } else if (!task.completed && !task.enabled) {
-                    taskHours = task.pausedElapsed / 3600;
-                } else {
-                    taskHours = (t - task.startTime) / (1000 * 3600);
-                }
-            }
-        } else {
-            let taskActiveMs = 0;
-            let isRunning = false;
-            let lastStartTime = 0;
-
-            for (const ev of syntheticEvents) {
-                if (ev.timestamp > t) break;
-                if (ev.type === 'start') {
-                    if (!isRunning) {
-                        isRunning = true;
-                        lastStartTime = ev.timestamp;
-                    }
-                } else if (ev.type === 'pause' || ev.type === 'complete') {
-                    if (isRunning) {
-                        taskActiveMs += (ev.timestamp - lastStartTime);
-                        isRunning = false;
-                    }
-                }
-            }
-
-            if (isRunning && !isCompletedByT && lastStartTime <= t) {
-                taskActiveMs += (t - lastStartTime);
-            }
-
-            // Events that do not begin with a start carry pre-event accumulated
-            // time in pausedElapsed. The client and runtime use the same rule.
-            if (task.pausedElapsed > 0 && syntheticEvents[0]?.type !== 'start') {
-                taskActiveMs += (task.pausedElapsed * 1000);
-            }
-
-            taskHours = taskActiveMs / (1000 * 3600);
-        }
+        const isCompletedByT = !!(task.completed && task.actualCompletedAt && task.actualCompletedAt <= t);
+        const taskHours = getTaskActiveMsAt(task, t, isCompletedByT) / (1000 * 3600);
 
         if (isCompletedByT) {
             completedTasks++;
@@ -174,59 +414,38 @@ export function computeBaseScore(tasks: ScoreTask[], t: number): number {
     return completionRate * speedScore * volumeBonus * 1000;
 }
 
-function getAllActiveIntervals(tasks: ScoreTask[], t: number) {
-    const allIntervals: { start: number; end: number }[] = [];
+function computeIdlePenaltyFromIndex(index: ScoreIndex, t: number): number {
+    if (!Number.isFinite(index.penaltyStart) || index.penaltyStart >= t) {
+        return 0;
+    }
 
-    for (const task of tasks) {
-        // Cancelled tasks are excluded from base-score counts, but their active
-        // intervals still protect the idle penalty for the time they ran.
-        const firstEvent = task.events?.[0];
-        const taskStartTime = firstEvent?.type === 'start'
-            ? firstEvent.timestamp
-            : (task.startTime || firstEvent?.timestamp);
-        if (!taskStartTime || taskStartTime > t) continue;
+    const intervals = index.mergedIdleIntervals;
+    const len = intervals.length;
+    if (len === 0) {
+        return ((t - index.penaltyStart) / 1000) * 0.001;
+    }
 
-        const actualCompletedAt = getActualCompletedAt(task);
-        const isCompletedByT = !!(task.completed && actualCompletedAt && actualCompletedAt <= t);
-
-        const syntheticEvents = getSyntheticEvents(task);
-        if (!syntheticEvents) {
-            if (task.startTime && task.startTime <= t) {
-                if (isCompletedByT) {
-                    const completedAtMs = actualCompletedAt ?? task.startTime;
-                    allIntervals.push({ start: task.startTime, end: completedAtMs });
-                } else if (!task.completed && !task.enabled) {
-                    allIntervals.push({ start: task.startTime, end: task.startTime + task.pausedElapsed * 1000 });
-                } else {
-                    allIntervals.push({ start: task.startTime, end: t });
-                }
-            }
+    // Binary search for the last merged interval with start <= t
+    let lo = 0;
+    let hi = len - 1;
+    let idx = -1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        if (intervals[mid].start <= t) {
+            idx = mid;
+            lo = mid + 1;
         } else {
-            let isRunning = false;
-            let lastStartTime = 0;
-
-            for (const ev of syntheticEvents) {
-                if (ev.timestamp > t) break;
-                if (ev.type === 'start') {
-                    if (!isRunning) {
-                        isRunning = true;
-                        lastStartTime = ev.timestamp;
-                    }
-                } else if (ev.type === 'pause' || ev.type === 'complete') {
-                    if (isRunning) {
-                        allIntervals.push({ start: lastStartTime, end: ev.timestamp });
-                        isRunning = false;
-                    }
-                }
-            }
-
-            if (isRunning && !isCompletedByT && lastStartTime <= t) {
-                allIntervals.push({ start: lastStartTime, end: t });
-            }
+            hi = mid - 1;
         }
     }
 
-    return allIntervals;
+    if (idx === -1) {
+        return ((t - index.penaltyStart) / 1000) * 0.001;
+    }
+
+    const last = intervals[idx];
+    const extraIdleMs = t > last.end ? (t - last.end) : 0;
+    return ((last.prefixIdleMs + extraIdleMs) / 1000) * 0.001;
 }
 
 function getNormalizedHistory(history: readonly BonusPointsSnapshot[]): NormalizedSnapshot[] {
@@ -265,20 +484,15 @@ function getNormalizedHistory(history: readonly BonusPointsSnapshot[]): Normaliz
     return normalized;
 }
 
-function getGithubPointsFromHistoryAtTime(
+function getPointsFromNormalizedHistory(
     t: number,
-    history?: BonusPointsSnapshot[] | null
-): number | null {
-    if (!Array.isArray(history) || history.length === 0) {
-        return null;
+    normalized: NormalizedSnapshot[] | null,
+    fallback: number
+): number {
+    if (!normalized || normalized.length === 0) {
+        return fallback;
     }
 
-    const normalized = getNormalizedHistory(history);
-    if (normalized.length === 0) {
-        return null;
-    }
-
-    // Binary search for the last snapshot with timestamp <= t
     let lo = 0;
     let hi = normalized.length - 1;
     let bestIdx = -1;
@@ -296,93 +510,54 @@ function getGithubPointsFromHistoryAtTime(
     return bestIdx >= 0 ? normalized[bestIdx].points : 0;
 }
 
-function getGithubPointsAtTime(
-    t: number,
-    gamificationPoints: number,
+/**
+ * Creates a reusable evaluator that compiles tasks and bonus histories once.
+ * Ideal for charting hundreds of historical timestamps or live 1-second ticks.
+ */
+export function createScoreEvaluator(
+    tasks: readonly ScoreTask[],
+    gamificationPoints: number = 0,
     _gamificationPointsLastUpdatedAt?: Date | string | number | null,
-    githubPointsHistory?: GithubPointsSnapshot[] | null
-): number {
-    const historyBasedPoints = getGithubPointsFromHistoryAtTime(t, githubPointsHistory);
-    if (historyBasedPoints !== null) {
-        return historyBasedPoints;
-    }
+    githubPointsHistory?: BonusPointsSnapshot[] | null,
+    chainPoints: number = 0,
+    chainPointsHistory?: BonusPointsSnapshot[] | null
+): ScoreEvaluator {
+    const index = getScoreIndex(tasks);
+    const githubFallback = Math.max(0, Math.round(gamificationPoints));
+    const chainFallback = Math.max(0, Math.round(chainPoints));
+    const normGithub = Array.isArray(githubPointsHistory) && githubPointsHistory.length > 0
+        ? getNormalizedHistory(githubPointsHistory)
+        : null;
+    const normChain = Array.isArray(chainPointsHistory) && chainPointsHistory.length > 0
+        ? getNormalizedHistory(chainPointsHistory)
+        : null;
 
-    // Legacy fallback: if no history exists yet, use current GitHub points as a stable baseline
-    // so daily chart doesn't flip past days between syncs.
-    return Math.max(0, Math.round(gamificationPoints));
+    const getBreakdown = (t: number): ScoreBreakdown => {
+        const baseScore = computeBaseScoreFromIndex(index, t);
+        const idlePenalty = computeIdlePenaltyFromIndex(index, t);
+        const penalizedBaseScore = baseScore - idlePenalty;
+        const githubPoints = getPointsFromNormalizedHistory(t, normGithub, githubFallback);
+        const chainPointsAtTime = getPointsFromNormalizedHistory(t, normChain, chainFallback);
+        const totalScore = baseScore + githubPoints + chainPointsAtTime - idlePenalty;
+
+        return {
+            baseScore: roundScore(baseScore),
+            idlePenalty: roundScore(idlePenalty),
+            penalizedBaseScore: roundScore(penalizedBaseScore),
+            githubPoints: Math.round(githubPoints),
+            chainPoints: Math.round(chainPointsAtTime),
+            totalScore: roundScore(totalScore),
+        };
+    };
+
+    return {
+        getBreakdown,
+        getScore: (t: number) => getBreakdown(t).totalScore,
+    };
 }
 
-function getChainPointsAtTime(
-    t: number,
-    chainPoints: number,
-    chainPointsHistory?: ChainPointsSnapshot[] | null
-): number {
-    const historyBasedPoints = getGithubPointsFromHistoryAtTime(t, chainPointsHistory);
-    if (historyBasedPoints !== null) {
-        return historyBasedPoints;
-    }
-
-    return Math.max(0, Math.round(chainPoints));
-}
-
-function getIdlePenaltyAtTime(tasks: ScoreTask[], t: number): number {
-    const allIntervals = getAllActiveIntervals(tasks, t);
-    allIntervals.sort((a, b) => a.start - b.start);
-
-    const mergedActive: { start: number; end: number }[] = [];
-    for (const interval of allIntervals) {
-        if (mergedActive.length === 0) {
-            mergedActive.push({ ...interval });
-        } else {
-            const last = mergedActive[mergedActive.length - 1];
-            if (interval.start <= last.end) {
-                last.end = Math.max(last.end, interval.end);
-            } else {
-                mergedActive.push({ ...interval });
-            }
-        }
-    }
-
-    const istOffsetMs = 5.5 * 3600 * 1000;
-    const april1st2026Ist = Date.UTC(2026, 3, 1, 0, 0, 0, 0) - istOffsetMs;
-    const firstTrackedTaskStart = tasks.reduce((earliest, task) => {
-        const firstEvent = task.events?.[0];
-        const taskStartTime = firstEvent?.type === 'start'
-            ? firstEvent.timestamp
-            : (task.startTime || firstEvent?.timestamp);
-        if (!taskStartTime || taskStartTime > t) return earliest;
-        return Math.min(earliest, taskStartTime);
-    }, Number.POSITIVE_INFINITY);
-
-    if (!Number.isFinite(firstTrackedTaskStart)) {
-        return 0;
-    }
-
-    const penaltyStart = Math.max(april1st2026Ist, firstTrackedTaskStart);
-    if (penaltyStart >= t) {
-        return 0;
-    }
-
-    let currentT = penaltyStart;
-    let accumulatedPenalty = 0;
-
-    for (const active of mergedActive) {
-        if (active.end <= penaltyStart) continue;
-
-        const activeStart = Math.max(active.start, penaltyStart);
-        if (activeStart > currentT) {
-            const idleEnd = Math.min(activeStart, t);
-            accumulatedPenalty += ((idleEnd - currentT) / 1000) * 0.001;
-        }
-        currentT = Math.max(currentT, active.end);
-        if (currentT >= t) break;
-    }
-
-    if (currentT < t) {
-        accumulatedPenalty += ((t - currentT) / 1000) * 0.001;
-    }
-
-    return accumulatedPenalty;
+export function computeBaseScore(tasks: ScoreTask[], t: number): number {
+    return computeBaseScoreFromIndex(getScoreIndex(tasks), t);
 }
 
 export function getScoreBreakdownAtTime(
@@ -394,26 +569,14 @@ export function getScoreBreakdownAtTime(
     chainPoints: number = 0,
     chainPointsHistory?: ChainPointsSnapshot[] | null
 ): ScoreBreakdown {
-    const baseScore = computeBaseScore(tasks, t);
-    const idlePenalty = getIdlePenaltyAtTime(tasks, t);
-    const penalizedBaseScore = baseScore - idlePenalty;
-    const githubPoints = getGithubPointsAtTime(
-        t,
+    return createScoreEvaluator(
+        tasks,
         gamificationPoints,
         gamificationPointsLastUpdatedAt,
-        githubPointsHistory
-    );
-    const chainPointsAtTime = getChainPointsAtTime(t, chainPoints, chainPointsHistory);
-    const totalScore = baseScore + githubPoints + chainPointsAtTime - idlePenalty;
-
-    return {
-        baseScore: roundScore(baseScore),
-        idlePenalty: roundScore(idlePenalty),
-        penalizedBaseScore: roundScore(penalizedBaseScore),
-        githubPoints: Math.round(githubPoints),
-        chainPoints: Math.round(chainPointsAtTime),
-        totalScore: roundScore(totalScore),
-    };
+        githubPointsHistory,
+        chainPoints,
+        chainPointsHistory
+    ).getBreakdown(t);
 }
 
 export function getScoreAtTime(

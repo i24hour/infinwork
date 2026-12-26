@@ -1,8 +1,8 @@
 'use client';
 
 import React, { memo, useMemo, useState, useEffect, useRef } from 'react';
-import { createChart, ColorType, CandlestickSeries, BaselineSeries, type IChartApi, type ISeriesApi, type CandlestickData, type LineData, type BaselineData, type Time, LineStyle } from 'lightweight-charts';
-import { getScoreAtTime, type GithubPointsSnapshot, type ChainPointsSnapshot } from '@/lib/score';
+import { createChart, ColorType, CandlestickSeries, BaselineSeries, type IChartApi, type IPriceLine, type ISeriesApi, type CandlestickData, type LineData, type BaselineData, type Time, LineStyle } from 'lightweight-charts';
+import { createScoreEvaluator, type GithubPointsSnapshot, type ChainPointsSnapshot } from '@/lib/score';
 import { getInitialIsLightTheme } from '@/lib/client-cache';
 
 export interface ChartEvent {
@@ -255,6 +255,7 @@ export const PerformanceChart = memo(function PerformanceChart({
     const dailyScrollRef = useRef<HTMLDivElement>(null);
     const chartRef = useRef<IChartApi | null>(null);
     const seriesRef = useRef<ISeriesApi<'Candlestick'> | ISeriesApi<'Line'> | ISeriesApi<'Baseline'> | null>(null);
+    const priceLineRef = useRef<IPriceLine | null>(null);
     // lightweight-charts rejects updates older than the last point. Track the
     // last time we wrote so the 1s live loop can never move backwards.
     const lastRenderedTimeRef = useRef(0);
@@ -313,14 +314,49 @@ export const PerformanceChart = memo(function PerformanceChart({
         };
     }, []);
 
+    // Compile tasks & bonus histories once per change for O(log N) queries
+    const evaluator = useMemo(
+        () => createScoreEvaluator(
+            tasks,
+            gamificationPoints,
+            gamificationPointsLastUpdatedAt,
+            githubPointsHistory,
+            chainPoints,
+            chainPointsHistory
+        ),
+        [tasks, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory]
+    );
+    const evaluatorRef = useRef(evaluator);
+    useEffect(() => {
+        evaluatorRef.current = evaluator;
+    }, [evaluator]);
+
+    // Pre-sort event timestamps once so candle high/low scans are O(log E) per bucket
+    const sortedEventTimestamps = useMemo(() => {
+        if (chartType !== 'candle') return [];
+        const timestamps: number[] = [];
+        for (const task of tasks) {
+            if (!task.events) continue;
+            for (const ev of task.events) {
+                timestamps.push(ev.timestamp);
+            }
+        }
+        timestamps.sort((a, b) => a - b);
+        return timestamps;
+    }, [chartType, tasks]);
+
     // Track the most recent 5 PM IST close and refresh it automatically after each daily close.
     const previousCloseTimestamp = useMemo(() => {
         return getMostRecent5PmIstTimestamp(referenceNow);
     }, [referenceNow]);
 
     const previousCloseValue = useMemo(() => {
-        return getScoreAtTime(tasks, previousCloseTimestamp, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory);
-    }, [tasks, previousCloseTimestamp, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory]);
+        return evaluator.getScore(previousCloseTimestamp);
+    }, [evaluator, previousCloseTimestamp]);
+    const previousCloseValueRef = useRef(previousCloseValue);
+    useEffect(() => {
+        previousCloseValueRef.current = previousCloseValue;
+    }, [previousCloseValue]);
 
     // Generate OHLC data (only computed when Line or Candle view is active)
     const chartData = useMemo(() => {
@@ -339,9 +375,6 @@ export const PerformanceChart = memo(function PerformanceChart({
 
         let dataPointsCount = Math.floor((now - startTime) / intervalMs);
         if (dataPointsCount > 500) {
-            // Keep the selected interval and show the most recent 500 buckets.
-            // Changing intervalMs here made the candles silently disagree with
-            // the interval buttons and broke live updates.
             startTime = snappedNow - (500 * intervalMs);
             dataPointsCount = 500;
         }
@@ -350,54 +383,55 @@ export const PerformanceChart = memo(function PerformanceChart({
         const lineData: LineData[] = [];
         const baselineData: BaselineData[] = [];
 
+        // Reuse the previous bucket's close as the next bucket's open (cuts evals in half)
+        let prevClose = evaluator.getScore(startTime);
+        let evCursor = 0;
+        if (chartType === 'candle' && sortedEventTimestamps.length > 0) {
+            // Binary search first event > startTime
+            let lo = 0;
+            let hi = sortedEventTimestamps.length;
+            while (lo < hi) {
+                const mid = (lo + hi) >>> 1;
+                if (sortedEventTimestamps[mid] <= startTime) lo = mid + 1;
+                else hi = mid;
+            }
+            evCursor = lo;
+        }
+
         for (let i = 0; i <= dataPointsCount; i++) {
             const T_start = startTime + (i * intervalMs);
             const T_end = Math.min(now, startTime + ((i + 1) * intervalMs));
             if (T_start >= now) break;
 
-            const open = getScoreAtTime(tasks, T_start, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory);
-            const close = getScoreAtTime(tasks, T_end, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory);
+            const open = prevClose;
+            const close = evaluator.getScore(T_end);
+            prevClose = close;
             let high = Math.max(open, close);
             let low = Math.min(open, close);
 
-            // Evaluate at event boundaries for accurate high/low
-            for (const task of tasks) {
-                if (task.events) {
-                    for (const ev of task.events) {
-                        if (ev.timestamp > T_start && ev.timestamp <= T_end) {
-                            const val = getScoreAtTime(tasks, ev.timestamp, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory);
-                            const valBefore = getScoreAtTime(tasks, ev.timestamp - 1, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory);
-                            high = Math.max(high, val, valBefore);
-                            low = Math.min(low, val, valBefore);
-                        }
+            if (chartType === 'candle') {
+                while (evCursor < sortedEventTimestamps.length && sortedEventTimestamps[evCursor] <= T_end) {
+                    const ts = sortedEventTimestamps[evCursor++];
+                    if (ts > T_start) {
+                        const val = evaluator.getScore(ts);
+                        const valBefore = evaluator.getScore(ts - 1);
+                        if (val > high) high = val;
+                        if (valBefore > high) high = valBefore;
+                        if (val < low) low = val;
+                        if (valBefore < low) low = valBefore;
                     }
                 }
             }
 
-            // lightweight-charts uses seconds as timestamp
             const timeSeconds = Math.floor(T_end / 1000) as Time;
 
-            candleData.push({
-                time: timeSeconds,
-                open,
-                high,
-                low,
-                close,
-            });
-
-            lineData.push({
-                time: timeSeconds,
-                value: close,
-            });
-
-            baselineData.push({
-                time: timeSeconds,
-                value: close,
-            });
+            candleData.push({ time: timeSeconds, open, high, low, close });
+            lineData.push({ time: timeSeconds, value: close });
+            baselineData.push({ time: timeSeconds, value: close });
         }
 
         return { candleData, lineData, baselineData };
-    }, [chartType, tasks, interval, range, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory, nowTick]);
+    }, [chartType, evaluator, sortedEventTimestamps, interval, range, nowTick]);
 
     // Autoscale callbacks are installed once when the chart is created. Read
     // the latest data through a ref so the y-axis doesn't scale to stale data.
@@ -407,6 +441,14 @@ export const PerformanceChart = memo(function PerformanceChart({
     }, [chartData]);
 
     const dailyScoreData = useMemo(() => {
+        if (chartType !== 'daily') {
+            return {
+                weeks: [] as DailyScoreWeek[],
+                positiveTotal: 0,
+                negativeTotal: 0,
+                netTotal: 0,
+            };
+        }
         const now = nowTick;
         const todayStart = getIstDayStart(now);
         const firstVisibleDay = todayStart - ((RANGE_DAYS[range] - 1) * DAY_MS);
@@ -414,28 +456,11 @@ export const PerformanceChart = memo(function PerformanceChart({
         const gridStart = firstVisibleDay - (firstDayOfWeek * DAY_MS);
         const rawDays: DailyScoreDay[] = [];
 
-        // Since each dayStart + DAY_MS equals the next day's dayStart, compute each boundary once
-        let startScore = getScoreAtTime(
-            tasks,
-            firstVisibleDay,
-            gamificationPoints,
-            gamificationPointsLastUpdatedAt,
-            githubPointsHistory,
-            chainPoints,
-            chainPointsHistory
-        );
+        let startScore = evaluator.getScore(firstVisibleDay);
 
         for (let dayStart = firstVisibleDay; dayStart <= todayStart; dayStart += DAY_MS) {
             const dayEnd = Math.min(dayStart + DAY_MS, now);
-            const endScore = getScoreAtTime(
-                tasks,
-                dayEnd,
-                gamificationPoints,
-                gamificationPointsLastUpdatedAt,
-                githubPointsHistory,
-                chainPoints,
-                chainPointsHistory
-            );
+            const endScore = evaluator.getScore(dayEnd);
             const value = Math.round((endScore - startScore) * 100) / 100;
             startScore = endScore;
             const istDate = new Date(dayStart + IST_OFFSET_MS);
@@ -500,7 +525,7 @@ export const PerformanceChart = memo(function PerformanceChart({
             negativeTotal: Math.round(negativeTotal * 100) / 100,
             netTotal: Math.round(netTotal * 100) / 100,
         };
-    }, [tasks, range, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory, nowTick]);
+    }, [chartType, evaluator, range, nowTick]);
 
     const updateDailyTooltip = (event: React.MouseEvent<HTMLElement>, day: DailyScoreDay) => {
         const rect = dailyPanelRef.current?.getBoundingClientRect();
@@ -617,14 +642,14 @@ export const PerformanceChart = memo(function PerformanceChart({
                 priceLineVisible: false,
                 lastValueVisible: false,
                 autoscaleInfoProvider: () => {
-                    const range = getFocusedCandleRange(chartDataRef.current.candleData, previousCloseValue);
+                    const range = getFocusedCandleRange(chartDataRef.current.candleData, previousCloseValueRef.current);
                     if (!range) return null;
                     return { priceRange: range };
                 },
             });
 
-            candleSeries.createPriceLine({
-                price: previousCloseValue,
+            priceLineRef.current = candleSeries.createPriceLine({
+                price: previousCloseValueRef.current,
                 color: isLightTheme ? 'rgba(0, 0, 0, 0.3)' : 'rgba(255, 255, 255, 0.4)',
                 lineWidth: 1,
                 lineStyle: LineStyle.Dashed,
@@ -634,7 +659,7 @@ export const PerformanceChart = memo(function PerformanceChart({
             seriesRef.current = candleSeries;
         } else {
             const baselineSeries = chart.addSeries(BaselineSeries, {
-                baseValue: { type: 'price' as const, price: previousCloseValue },
+                baseValue: { type: 'price' as const, price: previousCloseValueRef.current },
                 topLineColor: '#10b981',
                 topFillColor1: 'rgba(16, 185, 129, 0.28)',
                 topFillColor2: 'rgba(16, 185, 129, 0.05)',
@@ -650,7 +675,7 @@ export const PerformanceChart = memo(function PerformanceChart({
                 lastValueVisible: false,
                 autoscaleInfoProvider: () => {
                     const vals = chartDataRef.current.baselineData.map((d) => d.value);
-                    const range = getFocusedRange(vals, previousCloseValue);
+                    const range = getFocusedRange(vals, previousCloseValueRef.current);
                     if (!range) return null;
                     return {
                         priceRange: range,
@@ -658,8 +683,8 @@ export const PerformanceChart = memo(function PerformanceChart({
                 },
             });
 
-            baselineSeries.createPriceLine({
-                price: previousCloseValue,
+            priceLineRef.current = baselineSeries.createPriceLine({
+                price: previousCloseValueRef.current,
                 color: isLightTheme ? 'rgba(0, 0, 0, 0.3)' : 'rgba(255, 255, 255, 0.4)',
                 lineWidth: 1,
                 lineStyle: LineStyle.Dashed,
@@ -672,21 +697,19 @@ export const PerformanceChart = memo(function PerformanceChart({
         // Apply initial data immediately so that auto-scaling aligns properly
         let dataLength = 0;
         if (chartType === 'candle') {
-            (seriesRef.current as ISeriesApi<'Candlestick'>).setData(chartData.candleData);
-            dataLength = chartData.candleData.length;
+            (seriesRef.current as ISeriesApi<'Candlestick'>).setData(chartDataRef.current.candleData);
+            dataLength = chartDataRef.current.candleData.length;
             lastRenderedTimeRef.current = dataLength > 0
-                ? Number(chartData.candleData[dataLength - 1].time)
+                ? Number(chartDataRef.current.candleData[dataLength - 1].time)
                 : 0;
         } else {
-            (seriesRef.current as ISeriesApi<'Baseline'>).setData(chartData.baselineData);
-            dataLength = chartData.baselineData.length;
+            (seriesRef.current as ISeriesApi<'Baseline'>).setData(chartDataRef.current.baselineData);
+            dataLength = chartDataRef.current.baselineData.length;
             lastRenderedTimeRef.current = dataLength > 0
-                ? Number(chartData.baselineData[dataLength - 1].time)
+                ? Number(chartDataRef.current.baselineData[dataLength - 1].time)
                 : 0;
         }
         
-        // Show the selected range, clipped to the data we actually generated
-        // (very large ranges with 1m candles are capped at 500 buckets).
         if (dataLength > 0) {
             const nowInSeconds = Math.floor(Date.now() / 1000);
             const firstPoint = chartType === 'candle'
@@ -696,14 +719,12 @@ export const PerformanceChart = memo(function PerformanceChart({
                 ? firstPoint.time
                 : nowInSeconds - (RANGE_DAYS[range] * 24 * 60 * 60);
 
-            // Note: time is passed as raw number to satisfy lightweight-charts Time type constraint
             chart.timeScale().setVisibleRange({
                 from: firstTime as unknown as import('lightweight-charts').Time,
                 to: nowInSeconds as unknown as import('lightweight-charts').Time,
             });
         }
 
-        // Handle resize
         const resizeObserver = new ResizeObserver((entries) => {
             for (const entry of entries) {
                 const { width, height } = entry.contentRect;
@@ -714,11 +735,23 @@ export const PerformanceChart = memo(function PerformanceChart({
 
         return () => {
             resizeObserver.disconnect();
+            priceLineRef.current = null;
             chart.remove();
             chartRef.current = null;
             seriesRef.current = null;
         };
-    }, [chartType, previousCloseValue, isLightTheme, range]);
+    }, [chartType, isLightTheme, range]);
+
+    // Update the 5 PM IST baseline / price line in place without recreating the canvas
+    useEffect(() => {
+        if (chartType === 'daily' || !seriesRef.current) return;
+        priceLineRef.current?.applyOptions({ price: previousCloseValue });
+        if (chartType === 'line') {
+            (seriesRef.current as ISeriesApi<'Baseline'>).applyOptions({
+                baseValue: { type: 'price' as const, price: previousCloseValue },
+            });
+        }
+    }, [chartType, previousCloseValue]);
 
     // Update data invisibly on poll (avoids calling fitContent and resetting pan)
     useEffect(() => {
@@ -743,18 +776,17 @@ export const PerformanceChart = memo(function PerformanceChart({
         if (chartType === 'daily') return;
 
         const liveInterval = setInterval(() => {
+            if (document.visibilityState === 'hidden') return;
             if (!seriesRef.current) return;
 
             const now = Date.now();
-            const currentScore = getScoreAtTime(tasks, now, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory);
+            const currentScore = evaluatorRef.current.getScore(now);
             const bucketTimeSeconds = Math.floor(snapToInterval(now, interval) / 1000);
             const lastRendered = lastRenderedTimeRef.current;
             const timeSeconds = Math.max(bucketTimeSeconds, lastRendered) as Time;
 
             if (chartType === 'line') {
                 const baselineSeries = seriesRef.current as ISeriesApi<'Baseline'>;
-                // Live update the right-most point without ever writing an
-                // older timestamp than the series already contains.
                 baselineSeries.update({
                     time: timeSeconds,
                     value: currentScore
@@ -764,7 +796,6 @@ export const PerformanceChart = memo(function PerformanceChart({
                 const candleSeries = seriesRef.current as ISeriesApi<'Candlestick'>;
                 const lastCandle = chartDataRef.current.candleData[chartDataRef.current.candleData.length - 1];
                 if (lastCandle && bucketTimeSeconds <= lastRendered) {
-                    // Same bucket: update the existing candle in place.
                     candleSeries.update({
                         time: timeSeconds,
                         open: lastCandle.open,
@@ -774,7 +805,6 @@ export const PerformanceChart = memo(function PerformanceChart({
                     });
                     lastRenderedTimeRef.current = Number(timeSeconds);
                 } else {
-                    // It rolled over to a new candle bucket, start a fresh one
                     candleSeries.update({
                         time: timeSeconds,
                         open: currentScore,
@@ -788,7 +818,7 @@ export const PerformanceChart = memo(function PerformanceChart({
         }, 1000);
 
         return () => clearInterval(liveInterval);
-    }, [tasks, interval, chartType, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory]);
+    }, [interval, chartType]);
 
     return (
         <div className="bg-black rounded-2xl border border-white/10 p-6 flex flex-col w-full h-[500px]">

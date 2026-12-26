@@ -6,7 +6,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { LiquidButton } from '@/components/ui/liquid-glass-button';
 import { useToast } from '@/components/ui/toast';
 import { useConfirm } from '@/components/ui/confirm-dialog';
-import { getScoreAtTime, type GithubPointsSnapshot, type ChainPointsSnapshot } from '@/lib/score';
+import { createScoreEvaluator, type GithubPointsSnapshot, type ChainPointsSnapshot } from '@/lib/score';
 import { PerformanceChart } from '@/components/LazyPerformanceChart';
 import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
 import { LiveTimer, LivePauseCountdown } from '@/components/LiveTimer';
@@ -240,47 +240,65 @@ const ITimeLiveStats = memo(function ITimeLiveStats({
         return () => clearInterval(timer);
     }, []);
 
-    const liveScore = useMemo<number | null>(
-        () => scoreReady
-            ? getScoreAtTime(tasks, scoreNow, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory)
-            : null,
-        [scoreReady, tasks, scoreNow, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory]
-    );
-    const liveScoreColorClass = liveScore !== null && liveScore < 0 ? 'text-red-500' : 'text-[#4CAF50]';
-
-    const todayStats = useMemo(() => {
-        const now = scoreNow;
-        const istOffset = 5.5 * 60 * 60 * 1000;
-        const istNow = new Date(now + istOffset);
-        const todayStart = Date.UTC(
-            istNow.getUTCFullYear(),
-            istNow.getUTCMonth(),
-            istNow.getUTCDate()
-        ) - istOffset;
-
-        const focusSeconds = tasks.reduce((sum, task) => {
-            const intervals = getTaskIntervals(task, now);
-            return sum + intervals.reduce((intervalSum, interval) => {
-                const start = Math.max(interval.start, todayStart);
-                const end = Math.min(interval.end, now);
-                return intervalSum + Math.max(0, end - start) / 1000;
-            }, 0);
-        }, 0);
-
-        const doneToday = tasks.filter(
-            (task) => typeof task.completedAt === 'number' && task.completedAt >= todayStart
-        ).length;
-
-        const scoreAtStart = getScoreAtTime(
+    const evaluator = useMemo(
+        () => createScoreEvaluator(
             tasks,
-            todayStart,
             gamificationPoints,
             gamificationPointsLastUpdatedAt,
             githubPointsHistory,
             chainPoints,
             chainPointsHistory
-        );
-        const scoreDelta = liveScore !== null ? liveScore - scoreAtStart : null;
+        ),
+        [tasks, gamificationPoints, gamificationPointsLastUpdatedAt, githubPointsHistory, chainPoints, chainPointsHistory]
+    );
+
+    const liveScore = useMemo<number | null>(
+        () => (scoreReady ? evaluator.getScore(scoreNow) : null),
+        [scoreReady, evaluator, scoreNow]
+    );
+    const liveScoreColorClass = liveScore !== null && liveScore < 0 ? 'text-red-500' : 'text-[#4CAF50]';
+
+    // Recompute IST day start only when the calendar day rolls over
+    const todayStart = useMemo(() => {
+        const istOffset = 5.5 * 60 * 60 * 1000;
+        const istNow = new Date(scoreNow + istOffset);
+        return Date.UTC(
+            istNow.getUTCFullYear(),
+            istNow.getUTCMonth(),
+            istNow.getUTCDate()
+        ) - istOffset;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [Math.floor((scoreNow + 5.5 * 60 * 60 * 1000) / 86_400_000)]);
+
+    // Expensive per-task work runs only when tasks/day/evaluator change — never every second.
+    const staticTodayStats = useMemo(() => {
+        const istOffset = 5.5 * 60 * 60 * 1000;
+        const now = Date.now();
+        let closedFocusSeconds = 0;
+        const runningStarts: number[] = [];
+
+        for (const task of tasks) {
+            const intervals = getTaskIntervals(task, now);
+            for (let i = 0; i < intervals.length; i++) {
+                const interval = intervals[i];
+                const isOpen = task.enabled && !task.completed && !task.cancelledAt && i === intervals.length - 1;
+                if (isOpen) {
+                    runningStarts.push(Math.max(interval.start, todayStart));
+                } else {
+                    const start = Math.max(interval.start, todayStart);
+                    const end = Math.min(interval.end, now);
+                    if (end > start) {
+                        closedFocusSeconds += (end - start) / 1000;
+                    }
+                }
+            }
+        }
+
+        const doneToday = tasks.filter(
+            (task) => typeof task.completedAt === 'number' && task.completedAt >= todayStart
+        ).length;
+
+        const scoreAtStart = evaluator.getScore(todayStart);
 
         const dayKey = (timestamp: number) => {
             const date = new Date(timestamp + istOffset);
@@ -301,17 +319,19 @@ const ITimeLiveStats = memo(function ITimeLiveStats({
             cursor -= 24 * 60 * 60 * 1000;
         }
 
-        return { focusSeconds, doneToday, scoreDelta, streak };
-    }, [
-        tasks,
-        scoreNow,
-        liveScore,
-        gamificationPoints,
-        gamificationPointsLastUpdatedAt,
-        githubPointsHistory,
-        chainPoints,
-        chainPointsHistory,
-    ]);
+        return { closedFocusSeconds, runningStarts, doneToday, scoreAtStart, streak };
+    }, [tasks, todayStart, evaluator]);
+
+    const focusSeconds = staticTodayStats.closedFocusSeconds + staticTodayStats.runningStarts.reduce(
+        (sum, start) => sum + Math.max(0, scoreNow - start) / 1000,
+        0
+    );
+    const todayStats = {
+        focusSeconds,
+        doneToday: staticTodayStats.doneToday,
+        scoreDelta: liveScore !== null ? liveScore - staticTodayStats.scoreAtStart : null,
+        streak: staticTodayStats.streak,
+    };
 
     return (
         <>

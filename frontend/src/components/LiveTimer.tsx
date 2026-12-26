@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 
 interface ITimeTask {
     id: string;
@@ -19,34 +19,91 @@ interface ITimeTask {
     }>;
 }
 
+interface TimerBaseline {
+    closedMs: number;
+    /** Start timestamp of the currently open running segment, or null if stopped. */
+    runningSince: number | null;
+}
+
+function computeTimerBaseline(task: ITimeTask): TimerBaseline {
+    if (task.completed && task.completedAt && (!task.events || task.events.length === 0)) {
+        if (!task.startTime) {
+            return { closedMs: Math.max(0, task.pausedElapsed || 0) * 1000, runningSince: null };
+        }
+        const completedMs = task.completedAt - task.startTime;
+        return {
+            closedMs: completedMs > 0 ? completedMs : Math.max(0, task.pausedElapsed || 0) * 1000,
+            runningSince: null,
+        };
+    }
+
+    if (!task.events || task.events.length === 0) {
+        if (!task.enabled || task.completed) {
+            return { closedMs: Math.max(0, task.pausedElapsed || 0) * 1000, runningSince: null };
+        }
+        return {
+            closedMs: Math.max(0, task.pausedElapsed || 0) * 1000,
+            runningSince: task.startTime || null,
+        };
+    }
+
+    let closedMs = 0;
+    let isRunning = false;
+    let lastStartTime = 0;
+
+    for (const ev of task.events) {
+        if (ev.type === 'start') {
+            if (!isRunning) {
+                isRunning = true;
+                lastStartTime = ev.timestamp;
+            }
+        } else if (ev.type === 'pause' || ev.type === 'complete') {
+            if (isRunning) {
+                closedMs += (ev.timestamp - lastStartTime);
+                isRunning = false;
+            }
+        }
+    }
+
+    if (task.events[0].type !== 'start') {
+        closedMs += Math.max(0, task.pausedElapsed || 0) * 1000;
+    }
+
+    return {
+        closedMs,
+        runningSince: isRunning && !task.completed ? lastStartTime : null,
+    };
+}
+
 interface LiveTimerProps {
     task: ITimeTask;
     getElapsedSeconds: (task: ITimeTask, currentTime: number) => number;
     formatElapsed: (seconds: number) => string;
 }
 
-export function LiveTimer({ task, getElapsedSeconds, formatElapsed }: LiveTimerProps) {
+export function LiveTimer({ task, formatElapsed }: LiveTimerProps) {
     const [currentTime, setCurrentTime] = useState(() => Date.now());
+    const baseline = useMemo(() => computeTimerBaseline(task), [task]);
+    const isRunning = task.enabled && !task.completed && baseline.runningSince !== null;
 
     useEffect(() => {
-        // Only run the timer if the task is currently active (running)
-        if (!task.enabled || task.completed) return;
-
-        // Reset immediately on resume. Otherwise the first render reuses the
-        // timestamp from before the pause and briefly shows a negative delta.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setCurrentTime(Date.now());
+        if (!isRunning) return;
 
         const interval = setInterval(() => {
+            if (document.visibilityState === 'hidden') return;
             setCurrentTime(Date.now());
         }, 1000);
 
         return () => clearInterval(interval);
-    }, [task.enabled, task.completed]);
+    }, [isRunning]);
+
+    const elapsedMs = isRunning && baseline.runningSince !== null
+        ? baseline.closedMs + Math.max(0, currentTime - baseline.runningSince)
+        : baseline.closedMs;
 
     return (
-        <span className="font-mono">
-            {formatElapsed(getElapsedSeconds(task, currentTime))}
+        <span className="font-mono tabular-nums">
+            {formatElapsed(Math.floor(elapsedMs / 1000))}
         </span>
     );
 }
@@ -54,7 +111,6 @@ export function LiveTimer({ task, getElapsedSeconds, formatElapsed }: LiveTimerP
 // A simpler global stat timer that just ticks up total numbers
 export function LiveTotalTimer({
     tasks,
-    getElapsedSeconds,
     formatElapsed,
     className = ""
 }: {
@@ -65,24 +121,38 @@ export function LiveTotalTimer({
 }) {
     const [currentTime, setCurrentTime] = useState(() => Date.now());
 
-    const hasRunningTasks = tasks.some(t => t.enabled && !t.completed);
+    const totals = useMemo(() => {
+        let closedMs = 0;
+        const runningStarts: number[] = [];
+        for (const task of tasks) {
+            const baseline = computeTimerBaseline(task);
+            closedMs += baseline.closedMs;
+            if (task.enabled && !task.completed && baseline.runningSince !== null) {
+                runningStarts.push(baseline.runningSince);
+            }
+        }
+        return { closedMs, runningStarts };
+    }, [tasks]);
 
     useEffect(() => {
-        // Only tick if there's actually a running task
-        if (!hasRunningTasks) return;
+        if (totals.runningStarts.length === 0) return;
 
         const interval = setInterval(() => {
+            if (document.visibilityState === 'hidden') return;
             setCurrentTime(Date.now());
         }, 1000);
 
         return () => clearInterval(interval);
-    }, [hasRunningTasks]);
+    }, [totals.runningStarts.length]);
 
-    const totalTime = tasks.reduce((sum, task) => sum + getElapsedSeconds(task, currentTime), 0);
+    let totalMs = totals.closedMs;
+    for (const start of totals.runningStarts) {
+        totalMs += Math.max(0, currentTime - start);
+    }
 
     return (
-        <span className={`font-mono ${className}`}>
-            {formatElapsed(totalTime)}
+        <span className={`font-mono tabular-nums ${className}`}>
+            {formatElapsed(Math.floor(totalMs / 1000))}
         </span>
     );
 }
@@ -109,7 +179,10 @@ export function LivePauseCountdown({
 
     useEffect(() => {
         if (!autoResumeAt) return;
-        const interval = setInterval(() => setNow(Date.now()), 1000);
+        const interval = setInterval(() => {
+            if (document.visibilityState === 'hidden') return;
+            setNow(Date.now());
+        }, 1000);
         return () => clearInterval(interval);
     }, [autoResumeAt]);
 
