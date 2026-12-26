@@ -223,6 +223,11 @@ export default function SettingsPage() {
             
             if (res.ok) {
                 setLastGithubSyncAt(data.lastGithubSyncAt || new Date().toISOString());
+                setGithubSyncError(null);
+                setGithubSyncRetryAt(null);
+                if (typeof data.githubCommitsTotal === 'number') {
+                    setGithubCommitsTotal(data.githubCommitsTotal);
+                }
                 await fetchSettings(true);
                 setMessage({
                     type: 'success',
@@ -474,7 +479,7 @@ export default function SettingsPage() {
                                 </p>
                                 {githubUsername && githubConnectedAt && (
                                     <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--muted)]">
-                                        Points count from {new Date(githubConnectedAt).toLocaleString()}. Auto-syncs while open
+                                        Points count from {new Date(githubConnectedAt).toLocaleString()}. Includes private contributions when enabled on your GitHub profile. Auto-syncs while open
                                         {lastGithubSyncAt ? ` (last sync ${new Date(lastGithubSyncAt).toLocaleString()})` : ''}.
                                     </p>
                                 )}

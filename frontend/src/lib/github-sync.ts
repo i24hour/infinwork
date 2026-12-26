@@ -293,7 +293,9 @@ export async function syncGithubForUserByEmail(
     email: string,
     options: SyncGithubOptions = {}
 ): Promise<GithubSyncResult> {
-    const user = await User.findOne({ email });
+    const trimmed = email.trim();
+    const lower = trimmed.toLowerCase();
+    const user = await User.findOne({ email: trimmed === lower ? lower : { $in: [trimmed, lower] } });
 
     if (!user) {
         return {
@@ -549,7 +551,12 @@ export async function syncGithubForUser(
                 );
             }
 
-            authoritativeCommitTotal += Math.max(0, Math.round(Number(commitsCollection.totalCommitContributions || 0)));
+            // Include restrictedContributionsCount so private-repo pushes earn
+            // points when "Include private contributions on my profile" is enabled,
+            // without requiring users to reconnect with broad `repo` OAuth scope.
+            const publicCommitTotal = Math.max(0, Math.round(Number(commitsCollection.totalCommitContributions || 0)));
+            const privateContributionTotal = Math.max(0, Math.round(Number(commitsCollection.restrictedContributionsCount || 0)));
+            authoritativeCommitTotal += publicCommitTotal + privateContributionTotal;
 
             const calendarWeeks = Array.isArray(commitsCollection.contributionCalendar?.weeks)
                 ? commitsCollection.contributionCalendar.weeks

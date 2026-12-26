@@ -17,7 +17,11 @@ export async function POST(request: NextRequest) {
 
         await connectDB();
 
-        const user = await User.findOne({ email });
+        const trimmedEmail = email.trim();
+        const lowerEmail = trimmedEmail.toLowerCase();
+        const emailQuery = trimmedEmail === lowerEmail ? lowerEmail : { $in: [trimmedEmail, lowerEmail] };
+
+        const user = await User.findOne({ email: emailQuery });
         if (!user) {
             return NextResponse.json({ error: 'User not found' }, { status: 404 });
         }
@@ -41,7 +45,7 @@ export async function POST(request: NextRequest) {
         }
 
         const refreshedUser = await User.findById(user._id).lean();
-        const tasks = await ITimeTask.find({ userId: email }).lean();
+        const tasks = await ITimeTask.find({ userId: emailQuery }).lean();
         const scoreBreakdown = getScoreBreakdownAtTime(
             tasks,
             Date.now(),
@@ -62,6 +66,7 @@ export async function POST(request: NextRequest) {
             skipped: result.status === 'skipped',
             reason: result.reason,
             newCommits: result.newCommits,
+            githubCommitsTotal: refreshedUser?.githubCommitsTotal || 0,
             pointsEarned: result.pointsEarned,
             githubPoints: scoreBreakdown.githubPoints,
             totalPoints: scoreBreakdown.totalScore,

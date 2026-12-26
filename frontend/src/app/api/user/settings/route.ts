@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { getAuthorizedEmail } from '@/lib/mobile-auth';
 import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
@@ -18,17 +18,27 @@ export async function GET(request: NextRequest) {
         }
         await connectDB();
 
-        // Trigger GitHub auto-sync and chain points recomputation asynchronously so settings/sidebar reads never block
-        syncGithubForUserByEmail(email).catch((syncError) => {
-            console.error('GitHub auto-sync failed in settings route:', syncError);
-        });
-        recomputeChainPointsForUsers([email], { minIntervalMs: 2 * 60 * 1000 }).catch((chainError) => {
-            console.error('Chain points recompute failed in settings route:', chainError);
+        // Use Next.js after() so Vercel keeps the serverless function alive until
+        // auto-sync finishes, without blocking the settings/sidebar response.
+        after(async () => {
+            await connectDB();
+            await Promise.allSettled([
+                syncGithubForUserByEmail(email).catch((syncError) => {
+                    console.error('GitHub auto-sync failed in settings route:', syncError);
+                }),
+                recomputeChainPointsForUsers([email], { minIntervalMs: 2 * 60 * 1000 }).catch((chainError) => {
+                    console.error('Chain points recompute failed in settings route:', chainError);
+                }),
+            ]);
         });
 
+        const trimmedEmail = email.trim();
+        const lowerEmail = trimmedEmail.toLowerCase();
+        const emailQuery = trimmedEmail === lowerEmail ? lowerEmail : { $in: [trimmedEmail, lowerEmail] };
+
         const [existingUser, tasks] = await Promise.all([
-            User.findOne({ email: email.trim().toLowerCase() }).lean(),
-            ITimeTask.find({ userId: email })
+            User.findOne({ email: emailQuery }).lean(),
+            ITimeTask.find({ userId: emailQuery })
                 .select('startTime pausedElapsed enabled completed completedAt events isPublic')
                 .lean(),
         ]);

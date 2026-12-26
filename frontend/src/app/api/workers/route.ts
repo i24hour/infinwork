@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import connectDB from '@/lib/mongodb';
@@ -21,14 +21,18 @@ export async function GET() {
     try {
         const session = await getServerSession(authOptions);
 
-        // Trigger background GitHub sync without blocking the leaderboard HTTP response
+        // Use Next.js after() so Vercel keeps the function alive until auto-sync
+        // finishes without blocking the leaderboard HTTP response.
         if (session?.user?.email) {
             const email = session.user.email;
-            connectDB()
-                .then(() => syncGithubForUserByEmail(email))
-                .catch((syncError) => {
+            after(async () => {
+                try {
+                    await connectDB();
+                    await syncGithubForUserByEmail(email);
+                } catch (syncError) {
                     console.error('GitHub auto-sync failed in workers route:', syncError);
-                });
+                }
+            });
         }
 
         const now = Date.now();

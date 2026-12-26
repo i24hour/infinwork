@@ -12,9 +12,13 @@ export async function POST(request: NextRequest) {
 
         await connectDB();
 
+        const trimmedEmail = email.trim();
+        const lowerEmail = trimmedEmail.toLowerCase();
+        const emailQuery = trimmedEmail === lowerEmail ? lowerEmail : { $in: [trimmedEmail, lowerEmail] };
+
         // Find the user and unset all github fields + reset points checkpoint
         const result = await User.updateOne(
-            { email },
+            { email: emailQuery },
             { 
                 $unset: { 
                     githubId: "", 
