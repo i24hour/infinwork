@@ -151,6 +151,40 @@ export function Sidebar() {
         return cached?.username ? { username: cached.username } : {};
     });
     const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+    const [isRefreshing, setIsRefreshing] = useState(false);
+
+    const handleForceUpdate = useCallback(async () => {
+        if (isRefreshing) return;
+        setIsRefreshing(true);
+        try {
+            clearAllCache();
+            const tasks: Promise<unknown>[] = [];
+            if ('serviceWorker' in navigator) {
+                tasks.push(
+                    navigator.serviceWorker
+                        .getRegistrations()
+                        .then((regs) => Promise.all(regs.map((reg) => reg.update())))
+                        .catch(() => {})
+                );
+            }
+            if ('caches' in window) {
+                tasks.push(
+                    window.caches
+                        .keys()
+                        .then((keys) => Promise.all(keys.map((key) => window.caches.delete(key))))
+                        .catch(() => {})
+                );
+            }
+            if (tasks.length > 0) {
+                await Promise.race([
+                    Promise.all(tasks),
+                    new Promise((resolve) => window.setTimeout(resolve, 1500)),
+                ]);
+            }
+        } finally {
+            window.location.reload();
+        }
+    }, [isRefreshing]);
 
     useEffect(() => {
         const root = document.documentElement;
@@ -297,6 +331,24 @@ export function Sidebar() {
                 <div className="flex items-center gap-1">
                     <button
                         type="button"
+                        onClick={handleForceUpdate}
+                        disabled={isRefreshing}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--secondary)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] disabled:opacity-60"
+                        title="Refresh and update app"
+                        aria-label="Refresh and update app"
+                    >
+                        <svg
+                            className={`h-[17px] w-[17px] ${isRefreshing ? 'animate-spin' : ''}`}
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => window.dispatchEvent(new Event('infinwork:command'))}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--secondary)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--foreground)]"
                         aria-label="Open command palette"
@@ -352,16 +404,36 @@ export function Sidebar() {
                 {/* Header */}
                 <div className="mb-4 flex items-center justify-between px-2">
                     <BrandMark />
-                    <button
-                        type="button"
-                        onClick={() => setIsOpen(false)}
-                        aria-label="Close navigation menu"
-                        className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] md:hidden"
-                    >
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
+                    <div className="flex items-center gap-1">
+                        <button
+                            type="button"
+                            onClick={handleForceUpdate}
+                            disabled={isRefreshing}
+                            title="Refresh and update app"
+                            aria-label="Refresh and update app"
+                            className="hidden h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] disabled:opacity-60 md:flex"
+                        >
+                            <svg
+                                className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setIsOpen(false)}
+                            aria-label="Close navigation menu"
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] md:hidden"
+                        >
+                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
 
                 {/* Quick search / command palette */}
